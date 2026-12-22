@@ -1,5 +1,6 @@
 import OBR, { type Item } from '@owlbear-rodeo/sdk';
 import { connectRoom } from './oauth';
+import { addAllToClash } from './sync';
 import {
     META, channel, onChannel, readLive, readSettings, redirectUri, roomStore, storeKey, writeSettings,
     type Snapshot,
@@ -81,6 +82,10 @@ OBR.onReady(async () => {
             }).join('') || '<li class="muted">Пока никто не вошёл в комнату.</li>'}
           </ul>
 
+          <h2>Clash</h2>
+          <div class="row"><button id="addAllClash">Add all to Clash</button></div>
+          <p class="muted">Добавляет в Clash все жетоны сцены, которых там ещё нет, включая скрытые.</p>
+
           <h2>Значки на жетонах</h2>
           <label class="row"><input id="showHp" type="checkbox" ${settings.showHp ? 'checked' : ''}> ХП (текущие/макс. и временные)</label>
           <label class="row"><input id="showAc" type="checkbox" ${settings.showAc ? 'checked' : ''}> КД</label>
@@ -99,6 +104,14 @@ OBR.onReady(async () => {
         document.getElementById('copy')?.addEventListener('click', async () => {
             await navigator.clipboard.writeText(binding!.roomCode).catch(() => {});
             await OBR.notification.show('Код скопирован', 'SUCCESS');
+        });
+        document.getElementById('addAllClash')?.addEventListener('click', async () => {
+            try {
+                const n = await addAllToClash();
+                await OBR.notification.show(n ? `Добавлено в Clash: ${n}` : 'Все жетоны уже в Clash', 'SUCCESS');
+            } catch (e) {
+                await OBR.notification.show('Не получилось: ' + (e instanceof Error ? e.message : String(e)), 'ERROR');
+            }
         });
         document.getElementById('disconnect')?.addEventListener('click', () => {
             localStorage.removeItem(key);
