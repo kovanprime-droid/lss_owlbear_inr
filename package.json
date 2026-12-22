@@ -1,0 +1,21 @@
+{
+  "name": "lss-owlbear",
+  "version": "0.1.0",
+  "description": "Long Story Short → Owlbear Rodeo: HP, AC and conditions on tokens and in Clash",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "@owlbear-rodeo/sdk": "^3.1.0"
+  },
+  "private": true,
+  "type": "module"
+}

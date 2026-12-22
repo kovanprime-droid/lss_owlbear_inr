@@ -1,0 +1,16 @@
+{
+  "name": "LSS → Owlbear: ХП, КД и состояния",
+  "version": "0.1.0",
+  "manifest_version": 1,
+  "description": "Подтягивает ХП, КД и состояния персонажей из Long Story Short на жетоны и в Clash.",
+  "author": "kovanprime-droid",
+  "icon": "/lss_owlbear_inr/icon.svg",
+  "background_url": "/lss_owlbear_inr/background.html",
+  "action": {
+    "title": "LSS → Owlbear",
+    "icon": "/lss_owlbear_inr/icon.svg",
+    "popover": "/lss_owlbear_inr/",
+    "width": 360,
+    "height": 560
+  }
+}

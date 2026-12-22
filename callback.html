@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <title>LSS → Owlbear: вход</title>
+  <style>body{font-family:system-ui,sans-serif;background:#222;color:#eee;display:grid;place-items:center;height:100vh;margin:0}</style>
+</head>
+<body>
+  <p id="msg">Возвращаю доступ в Owlbear…</p>
+  <script type="module">
+    const query = new URLSearchParams(location.search);
+    history.replaceState(null, '', location.pathname);
+    const state = query.get('state');
+    const code = query.get('code');
+    const error = query.get('error');
+    const msg = document.getElementById('msg');
+    if (window.opener && state && (code || error)) {
+      // Only code/error and state go back, and only to our own origin (the extension page).
+      window.opener.postMessage({ type: 'lss-oauth', state, ...(code && !error ? { code } : { error: error || 'unknown' }) }, location.origin);
+      msg.textContent = error ? 'Доступ не предоставлен. Окно можно закрыть.' : 'Готово. Окно закроется само.';
+      setTimeout(() => window.close(), 800);
+    } else {
+      msg.textContent = 'Не нашёл окно Owlbear. Закройте это окно и нажмите «Подключить» ещё раз.';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+import OBR, { type Item } from '@owlbear-rodeo/sdk';
+import { connectRoom } from './oauth';
+import {
+    META, channel, onChannel, readLive, readSettings, redirectUri, roomStore, storeKey, writeSettings,
+    type Snapshot,
+} from './shared';
+
+const app = document.getElementById('app')!;
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+const STREAM: Record<string, string> = {
+    idle: 'не подключено', connecting: 'подключаюсь…', live: 'на связи', reconnecting: 'переподключаюсь…',
+    consent: 'нужно подключить заново', error: 'ошибка',
+};
+
+function hpText(s: Snapshot | null | undefined) {
+    if (!s?.hp) return 'нет данных (лист ещё не открывали)';
+    let t = `❤ ${s.hp.current}/${s.hp.max}`;
+    if (s.hp.temp) t += ` ✚${s.hp.temp}`;
+    if (typeof s.ac === 'number') t += ` · 🛡 ${s.ac}`;
+    const cond = s.statuses?.map(x => x.name) ?? s.conditions ?? [];
+    if (s.exhaustion) cond.push(`Истощение ${s.exhaustion}`);
+    if (cond.length) t += ` · ${cond.join(', ')}`;
+    return t;
+}
+
+OBR.onReady(async () => {
+    if ((await OBR.player.getRole()) !== 'GM') {
+        app.innerHTML = '<p>Это расширение нужно только мастеру. Значки на жетонах вы видите и без него.</p>';
+        return;
+    }
+    const obrRoomId = OBR.room.id;
+    const key = storeKey(obrRoomId);
+    let busy = false;
+    let error = '';
+    let tokens: Item[] = [];
+
+    async function loadTokens() {
+        tokens = (await OBR.scene.isReady())
+            ? await OBR.scene.items.getItems(i => typeof i.metadata[META.characterId] === 'string')
+            : [];
+    }
+
+    function render() {
+        const settings = readSettings();
+        const live = readLive(obrRoomId);
+        const binding = roomStore().binding(key);
+        const connected = roomStore().connected(key);
+        const boundTo = (id: string) => tokens.filter(t => t.metadata[META.characterId] === id).map(t => t.name);
+
+        app.innerHTML = `
+          <h1>LSS → Owlbear</h1>
+          ${settings.clientId ? '' : `
+            <h2>Настройка</h2>
+            <p class="muted">Вставьте Client ID приложения из LSS (Профиль → Разработчикам).
+            Адрес возврата для регистрации:<br><code>${esc(redirectUri)}</code></p>`}
+          <div class="row"><input id="clientId" type="text" placeholder="Client ID" value="${esc(settings.clientId)}"></div>
+          <div class="row"><input id="roomName" type="text" placeholder="Название комнаты в LSS" value="${esc(settings.roomName)}"></div>
+
+          <h2>Комната LSS</h2>
+          <div class="row">Статус: <span class="status" data-state="${esc(live.stream)}">${esc(STREAM[live.stream] ?? live.stream)}</span></div>
+          ${live.error ? `<div class="error">${esc(live.error)}</div>` : ''}
+          ${binding ? `
+            <div class="row">Код для игроков: <span class="code">${esc(binding.roomCode)}</span>
+              <button id="copy" class="secondary">Копировать</button></div>
+            <p class="muted">Игрок открывает своего персонажа в LSS, нажимает на портрет, выбирает «Комната» и вводит код.</p>` : ''}
+          <div class="row">
+            <button id="connect" ${busy || !settings.clientId ? 'disabled' : ''}>${connected ? 'Переподключить' : binding ? 'Подключить заново' : 'Подключить LSS'}</button>
+            ${binding ? '<button id="disconnect" class="secondary">Отключить</button>' : ''}
+          </div>
+          ${error ? `<div class="error">${esc(error)}</div>` : ''}
+
+          <h2>Персонажи (${live.roster.length})</h2>
+          <ul class="chars">
+            ${live.roster.map(c => {
+                const names = boundTo(c.characterId);
+                return `<li><div class="name">${esc(c.name)}</div>
+                  <div>${esc(hpText(live.snapshots[c.characterId]))}</div>
+                  <div class="bound">${names.length ? 'Жетон: ' + esc(names.join(', ')) : 'Жетон не привязан. ПКМ по жетону → «Персонаж LSS».'}</div></li>`;
+            }).join('') || '<li class="muted">Пока никто не вошёл в комнату.</li>'}
+          </ul>
+
+          <h2>Значки на жетонах</h2>
+          <label class="row"><input id="showAc" type="checkbox" ${settings.showAc ? 'checked' : ''}> КД и временные ХП</label>
+          <label class="row"><input id="showStatuses" type="checkbox" ${settings.showStatuses ? 'checked' : ''}> Состояния</label>
+          <p class="muted">ХП и макс. ХП записываются в Clash. Полоску показывает сам Clash.</p>`;
+
+        const input = (id: string) => document.getElementById(id) as HTMLInputElement;
+        const save = () => writeSettings({
+            ...readSettings(), clientId: input('clientId').value.trim(), roomName: input('roomName').value.trim() || 'Стол Owlbear',
+            showAc: input('showAc').checked, showStatuses: input('showStatuses').checked,
+        });
+        for (const id of ['clientId', 'roomName']) input(id).addEventListener('change', () => { save(); render(); });
+        for (const id of ['showAc', 'showStatuses']) input(id).addEventListener('change', save);
+        document.getElementById('copy')?.addEventListener('click', async () => {
+            await navigator.clipboard.writeText(binding!.roomCode).catch(() => {});
+            await OBR.notification.show('Код скопирован', 'SUCCESS');
+        });
+        document.getElementById('disconnect')?.addEventListener('click', () => {
+            localStorage.removeItem(key);
+            channel().postMessage({ type: 'disconnected' });
+            render();
+        });
+        document.getElementById('connect')?.addEventListener('click', async () => {
+            busy = true; error = ''; render();
+            try {
+                const s = readSettings();
+                await connectRoom({ clientId: s.clientId, obrRoomId, roomName: s.roomName, roomId: roomStore().binding(key)?.roomId });
+                channel().postMessage({ type: 'connected' });
+            } catch (e) {
+                error = e instanceof Error ? e.message : String(e);
+            } finally { busy = false; render(); }
+        });
+    }
+
+    const typing = () => document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'text';
+    onChannel(() => { if (!typing()) render(); });
+    OBR.scene.items.onChange(async () => { await loadTokens(); render(); });
+    await loadTokens();
+    render();
+});

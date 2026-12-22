@@ -1,0 +1,21 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; font-size: 14px; }
+body { margin: 0; padding: 12px; background: transparent; color: #eee; }
+body.embed { padding: 6px; }
+h1 { font-size: 16px; margin: 0 0 8px; }
+h2 { font-size: 13px; margin: 14px 0 6px; opacity: .8; text-transform: uppercase; letter-spacing: .04em; }
+button { font: inherit; border: 0; border-radius: 6px; padding: 6px 10px; background: #3b5bdb; color: #fff; cursor: pointer; }
+button.secondary { background: #444; }
+button.active { outline: 2px solid #ffd43b; }
+button:disabled { opacity: .5; cursor: default; }
+input, label { font: inherit; }
+input[type=text] { width: 100%; box-sizing: border-box; padding: 6px; border-radius: 6px; border: 1px solid #555; background: #1b1b1b; color: #eee; }
+.row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.muted { opacity: .7; font-size: 12px; }
+.code { font-family: ui-monospace, monospace; font-size: 22px; letter-spacing: .2em; background: #1b1b1b; padding: 4px 10px; border-radius: 6px; }
+.status[data-state=live] { color: #69db7c; } .status[data-state=error], .status[data-state=consent] { color: #ff8787; }
+.chars { list-style: none; padding: 0; margin: 0; }
+.chars li { padding: 6px 8px; border-radius: 6px; background: #ffffff10; margin-bottom: 4px; }
+.chars .name { font-weight: 600; } .chars .bound { font-size: 12px; opacity: .75; }
+.bind-list { display: flex; flex-direction: column; gap: 4px; }
+.bind-list button { text-align: left; background: #333; }
+.error { color: #ff8787; white-space: pre-wrap; }

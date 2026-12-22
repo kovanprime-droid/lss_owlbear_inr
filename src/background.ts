@@ -1,0 +1,102 @@
+import OBR from '@owlbear-rodeo/sdk';
+import { RoomConsentRequired } from './lss/room-connection';
+import {
+    EXT, connection, onChannel, readLive, readSettings, roomStore, storeKey, writeLive,
+    type LiveState, type RosterEntry, type Snapshot,
+} from './shared';
+import { scheduleSync, setBinding } from './sync';
+
+/**
+ * Runs unseen in every Owlbear tab of the room, but only the GM's tab connects to LSS:
+ * the room token stays in the GM's browser and never reaches players. Owlbear then
+ * shares the token changes with everyone.
+ */
+OBR.onReady(async () => {
+    const role = await OBR.player.getRole();
+    if (role !== 'GM') return;
+    const obrRoomId = OBR.room.id;
+    const key = storeKey(obrRoomId);
+
+    let live: LiveState = { ...readLive(obrRoomId), stream: 'idle', error: undefined };
+    let settings = readSettings();
+    const publish = () => { live.updatedAt = Date.now(); writeLive(obrRoomId, live); };
+    const sync = () => void scheduleSync(() => live, () => settings);
+
+    let watching: AbortController | undefined;
+    function stop() { watching?.abort(); watching = undefined; }
+
+    function start() {
+        stop();
+        settings = readSettings();
+        if (!settings.clientId || !roomStore().connected(key)) {
+            live.stream = roomStore().binding(key) ? 'consent' : 'idle';
+            publish();
+            return;
+        }
+        const ctrl = new AbortController();
+        watching = ctrl;
+        live.stream = 'connecting';
+        live.error = undefined;
+        publish();
+        connection(settings.clientId).watch(key, {
+            signal: ctrl.signal,
+            onLive: () => { if (live.stream !== 'live') { live.stream = 'live'; publish(); } },
+            onReconnect: () => { live.stream = 'reconnecting'; publish(); },
+            receive(event, data) {
+                if (event === 'roster') {
+                    const roster = (data as { characters?: RosterEntry[] })?.characters ?? [];
+                    live.roster = roster;
+                    const ids = new Set(roster.map(c => c.characterId));
+                    for (const id of Object.keys(live.snapshots)) if (!ids.has(id)) delete live.snapshots[id];
+                } else if (event === 'character') {
+                    const state = data as { characterId?: string; snapshot?: Snapshot | null };
+                    if (!state?.characterId) return;
+                    // Keep the last known snapshot while LSS has none yet, so badges don't blink.
+                    if (state.snapshot || !(state.characterId in live.snapshots)) {
+                        live.snapshots[state.characterId] = state.snapshot ?? null;
+                    }
+                } else return;
+                publish();
+                sync();
+            },
+            reconcile: async () => {},
+        }).catch(error => {
+            if (ctrl.signal.aborted) return;
+            live.stream = error instanceof RoomConsentRequired ? 'consent' : 'error';
+            live.error = error instanceof Error ? error.message : String(error);
+            publish();
+        });
+    }
+
+    onChannel(message => {
+        if (message.type === 'connected' || message.type === 'resync') start();
+        if (message.type === 'disconnected') { stop(); live = { stream: 'idle', roster: [], snapshots: {}, updatedAt: 0 }; publish(); }
+        if (message.type === 'settings') { settings = readSettings(); sync(); }
+    });
+
+    // New tokens, renamed tokens and tokens added to Clash get picked up here.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    OBR.scene.items.onChange(() => { clearTimeout(timer); timer = setTimeout(sync, 400); });
+    OBR.scene.onReadyChange(ready => { if (ready) sync(); });
+
+    await OBR.contextMenu.create({
+        id: `${EXT}/bind`,
+        icons: [{
+            icon: new URL('icon.svg', new URL(import.meta.env.BASE_URL, location.origin)).href,
+            label: 'Персонаж LSS',
+            filter: { roles: ['GM'], every: [{ key: 'layer', value: 'CHARACTER' }], max: 1 },
+        }],
+        embed: { url: new URL('bind.html', new URL(import.meta.env.BASE_URL, location.origin)).href, height: 220 },
+    });
+    await OBR.contextMenu.create({
+        id: `${EXT}/unbind`,
+        icons: [{
+            icon: new URL('icon-off.svg', new URL(import.meta.env.BASE_URL, location.origin)).href,
+            label: 'Отвязать от LSS',
+            filter: { roles: ['GM'], some: [{ key: ['metadata', 'app.lss-owlbear-sync/characterId'], value: undefined, operator: '!=' }] },
+        }],
+        onClick: context => void setBinding(context.items.map(i => i.id), null),
+    });
+
+    start();
+});
