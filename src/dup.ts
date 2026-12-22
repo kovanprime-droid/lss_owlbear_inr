@@ -1,3 +1,4 @@
+import { CLASH } from './keys';
 import OBR, { buildText, isImage, type Image, type Item } from '@owlbear-rodeo/sdk';
 import { META } from './keys';
 
@@ -36,6 +37,8 @@ function cloneItem(source: Item, position: { x: number; y: number }, visible: bo
     copy.lastModified = new Date().toISOString();
     // A copy is a separate creature: don't tie it to an LSS sheet.
     delete copy.metadata[META.characterId];
+    // Clash looks a unit up by this id: a copy keeping the original's id stays invisible in Clash.
+    if (CLASH.id in copy.metadata) copy.metadata[CLASH.id] = copy.id;
     delete copy.attachedTo;
     return copy;
 }

@@ -173,15 +173,29 @@ export async function setInitiative(characterId: string, total: number) {
     return tokens.length;
 }
 
-/** Like Clash's own "Add to Clash!", for every token on the scene at once. Stats saved on a token stay. */
+/**
+ * Like Clash's own "Add to Clash!", for every token on the scene at once. Stats saved on a token stay.
+ * Clash finds a unit by clash_id, which has to be the token's own id: copied tokens keep the
+ * original's id, so they are fixed here too, even when already marked as added.
+ */
 export async function addAllToClash() {
     const tokens = (await OBR.scene.items.getItems())
-        .filter(i => i.layer === 'CHARACTER' && i.type === 'IMAGE' && i.metadata[CLASH.member] !== true);
+        .filter(i => i.layer === 'CHARACTER' && i.type === 'IMAGE'
+            && (i.metadata[CLASH.member] !== true || i.metadata[CLASH.id] !== i.id));
     if (!tokens.length) return 0;
     await OBR.scene.items.updateItems(tokens.map(t => t.id), drafts => {
         for (const d of drafts) {
+            const fresh = !(CLASH.id in d.metadata);
             d.metadata[CLASH.member] = true;
-            if (!(CLASH.name in d.metadata)) d.metadata[CLASH.name] = d.name;
+            d.metadata[CLASH.id] = d.id;
+            if (fresh) {
+                // What Clash writes for a token without a saved card (its default unit).
+                d.metadata[CLASH.name] ??= d.name;
+                d.metadata[CLASH.initiative] ??= 0;
+                d.metadata[CLASH.hpMax] ??= 4;
+                d.metadata[CLASH.hp] ??= 4;
+                d.metadata[CLASH.ac] ??= 10;
+            }
         }
     });
     return tokens.length;

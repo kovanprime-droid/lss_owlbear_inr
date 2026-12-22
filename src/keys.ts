@@ -11,6 +11,8 @@ export const META = {
 /** Clash! (Battle-System) keeps its values on token metadata under this prefix. */
 export const CLASH = {
     member: 'com.battle-system.clash/clash',
+    /** Clash finds a unit by this id; it must equal the token's own id. */
+    id: 'com.battle-system.clash/clash_id',
     hp: 'com.battle-system.clash/clash_currentHP',
     hpMax: 'com.battle-system.clash/clash_maxHP',
     temp: 'com.battle-system.clash/clash_tempHP',
