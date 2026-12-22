@@ -37,7 +37,7 @@ export type LiveState = {
     snapshots: Record<string, Snapshot | null>;
     updatedAt: number;
 };
-export type Settings = { clientId: string; roomName: string; showHp: boolean; showAc: boolean; showStatuses: boolean };
+export type Settings = { clientId: string; roomName: string; showName?: boolean; showHp: boolean; showAc: boolean; showStatuses: boolean };
 
 export function normalizeName(value: string) {
     return value.toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

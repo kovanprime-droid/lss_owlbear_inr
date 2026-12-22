@@ -4,7 +4,7 @@ import { clashPatch, inClash, matchCharacter } from './match';
 import { creatureMetadata, findCreature, readLibrary } from './library';
 import { CLASH, META, type LiveState, type Settings } from './shared';
 
-type Badge = { role: 'att'; owner: string };
+type Badge = { role: 'att' | 'name'; owner: string };
 const badgeOf = (item: Item) => item.metadata[META.badge] as Badge | undefined;
 
 let running: Promise<void> | undefined;
@@ -72,6 +72,9 @@ async function syncOnce(live: LiveState, settings: Settings) {
     for (const token of tokens) {
         const id = bind[token.id] ?? token.metadata[META.characterId];
         if (typeof id !== 'string' || !id || !known.has(id)) continue;
+        // The sheet's name is shown to everyone, also on the GM's tokens.
+        const name = live.snapshots[id]?.name || live.roster.find(c => c.characterId === id)?.name;
+        if (settings.showName !== false && name) want.push({ owner: token, role: 'name', text: name, visible: true });
         const texts = badgeTexts(live.snapshots[id], settings);
         const text = [texts.ac, texts.status].filter(Boolean).join('\n');
         // A hidden item is drawn for the GM only. A hidden token hides its attachments anyway.
@@ -84,12 +87,13 @@ async function syncOnce(live: LiveState, settings: Settings) {
     for (const w of want) {
         const key = `${w.owner.id}:${w.role}`;
         const found = existing.get(key);
-        if (found && found.attachedTo === w.owner.id) {
+        const below = w.role === 'att' && want.some(o => o.owner === w.owner && o.role === 'name');
+        if (found && found.attachedTo === w.owner.id && (found.metadata[META.badge] as Badge & { below?: boolean }).below === below) {
             keep.add(found.id);
             if (found.text.plainText !== w.text || found.visible !== w.visible) toUpdate.push({ id: found.id, text: w.text, visible: w.visible });
             continue;
         }
-        toAdd.push(await buildBadge(w.owner, w.role, w.text, w.visible));
+        toAdd.push(await buildBadge(w.owner, w.role, w.text, w.visible, below));
     }
     const toDelete = badges.filter(b => !keep.has(b.id)).map(b => b.id);
     if (toDelete.length) await OBR.scene.items.deleteItems(toDelete);
@@ -115,7 +119,7 @@ const textHeight = (text: string, fontSize: number) => Math.ceil(text.split('\n'
  * A text item under the token. Unlike labels, text scales with the map, so it stays
  * in proportion to the token at any zoom. Above the token is left free for other extensions.
  */
-async function buildBadge(owner: Item, role: Badge['role'], text: string, visible: boolean) {
+async function buildBadge(owner: Item, role: Badge['role'], text: string, visible: boolean, below = false) {
     const bounds = await OBR.scene.items.getItemBounds([owner.id]);
     const tokenWidth = Math.max(1, bounds.width);
     const fontSize = Math.max(6, Math.round(tokenWidth * 0.17));
@@ -135,7 +139,8 @@ async function buildBadge(owner: Item, role: Badge['role'], text: string, visibl
         .strokeOpacity(0.9)
         .strokeWidth(Math.max(1, Math.round(fontSize * 0.18)))
         .padding(0)
-        .position({ x: bounds.center.x - width / 2, y: bounds.max.y + fontSize * 0.15 })
+        // Info goes one line lower when the name sits right under the token.
+        .position({ x: bounds.center.x - width / 2, y: bounds.max.y + fontSize * 0.15 + (below ? fontSize * LINE : 0) })
         .attachedTo(owner.id)
         // ATTACHMENT moves together with the token while it is dragged; NOTE lags behind.
         .layer('ATTACHMENT')
@@ -143,7 +148,7 @@ async function buildBadge(owner: Item, role: Badge['role'], text: string, visibl
         .disableHit(true)
         .disableAttachmentBehavior(['ROTATION', 'COPY'])
         .visible(visible)
-        .metadata({ [META.badge]: { role, owner: owner.id } satisfies Badge })
+        .metadata({ [META.badge]: { role, owner: owner.id, below } })
         .build();
 }
 

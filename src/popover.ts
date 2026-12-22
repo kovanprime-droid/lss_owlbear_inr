@@ -100,6 +100,7 @@ OBR.onReady(async () => {
           <label class="row">Загрузить файл <input id="libFile" type="file" accept=".json,application/json"></label>
 
           <h2>Значки на жетонах</h2>
+          <label class="row"><input id="showName" type="checkbox" ${settings.showName !== false ? 'checked' : ''}> Имя из листа (видно всем)</label>
           <label class="row"><input id="showHp" type="checkbox" ${settings.showHp ? 'checked' : ''}> ХП (текущие/макс. и временные)</label>
           <label class="row"><input id="showAc" type="checkbox" ${settings.showAc ? 'checked' : ''}> КД</label>
           <label class="row"><input id="showStatuses" type="checkbox" ${settings.showStatuses ? 'checked' : ''}> Состояния</label>
@@ -111,10 +112,10 @@ OBR.onReady(async () => {
         const input = (id: string) => document.getElementById(id) as HTMLInputElement;
         const save = () => writeSettings({
             ...readSettings(), clientId: input('clientId').value.trim(), roomName: input('roomName').value.trim() || 'Стол Owlbear',
-            showHp: input('showHp').checked, showAc: input('showAc').checked, showStatuses: input('showStatuses').checked,
+            showName: input('showName').checked, showHp: input('showHp').checked, showAc: input('showAc').checked, showStatuses: input('showStatuses').checked,
         });
         for (const id of ['clientId', 'roomName']) input(id).addEventListener('change', () => { save(); render(); });
-        for (const id of ['showHp', 'showAc', 'showStatuses']) input(id).addEventListener('change', save);
+        for (const id of ['showName', 'showHp', 'showAc', 'showStatuses']) input(id).addEventListener('change', save);
         document.getElementById('copy')?.addEventListener('click', async () => {
             await navigator.clipboard.writeText(binding!.roomCode).catch(() => {});
             await OBR.notification.show('Код скопирован', 'SUCCESS');
