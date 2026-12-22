@@ -3,7 +3,7 @@ import { badgeTexts } from './badges';
 import { clashPatch, inClash, matchCharacter } from './match';
 import { META, type LiveState, type Settings } from './shared';
 
-type Badge = { role: 'ac' | 'status'; owner: string };
+type Badge = { role: 'top' | 'status'; owner: string };
 const badgeOf = (item: Item) => item.metadata[META.badge] as Badge | undefined;
 
 let running: Promise<void> | undefined;
@@ -62,7 +62,7 @@ async function syncOnce(live: LiveState, settings: Settings) {
         const id = bind[token.id] ?? token.metadata[META.characterId];
         if (typeof id !== 'string' || !id || !known.has(id)) continue;
         const texts = badgeTexts(live.snapshots[id], settings);
-        if (texts.ac) want.push({ owner: token, role: 'ac', text: texts.ac });
+        if (texts.ac) want.push({ owner: token, role: 'top', text: texts.ac });
         if (texts.status) want.push({ owner: token, role: 'status', text: texts.status });
     }
     const existing = new Map(badges.map(b => [`${badgeOf(b)!.owner}:${badgeOf(b)!.role}`, b as Label]));
@@ -109,8 +109,9 @@ async function buildBadge(owner: Item, role: Badge['role'], text: string, dpi: n
         .disableAttachmentBehavior(['ROTATION', 'COPY'])
         .visible(owner.visible)
         .metadata({ [META.badge]: { role, owner: owner.id } satisfies Badge });
-    if (role === 'ac') {
-        label.position({ x: bounds.max.x, y: bounds.min.y })
+    if (role === 'top') {
+        label.position({ x: bounds.center.x, y: bounds.min.y })
+            .textAlign('CENTER')
             .pointerDirection('DOWN')
             .backgroundColor('#1f3a5f')
             .backgroundOpacity(0.9)

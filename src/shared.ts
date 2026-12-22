@@ -16,7 +16,7 @@ export function readSettings(): Settings {
     try { saved = JSON.parse(localStorage.getItem(settingsKey) || '{}'); } catch { /* defaults */ }
     return {
         clientId: import.meta.env.VITE_LSS_CLIENT_ID || '',
-        roomName: 'Стол Owlbear', showAc: true, showStatuses: true, ...saved,
+        roomName: 'Стол Owlbear', showHp: true, showAc: true, showStatuses: true, ...saved,
     };
 }
 export function writeSettings(next: Settings) {

@@ -2,7 +2,7 @@ export const EXT = 'app.lss-owlbear-sync';
 /** Token metadata keys of this extension. */
 export const META = {
     characterId: `${EXT}/characterId`,
-    /** Marks attachments drawn by this extension: `{ role: 'ac' | 'status', owner: tokenId }`. */
+    /** Marks attachments drawn by this extension: `{ role: 'top' | 'status', owner: tokenId }`. */
     badge: `${EXT}/badge`,
 } as const;
 
@@ -32,7 +32,7 @@ export type LiveState = {
     snapshots: Record<string, Snapshot | null>;
     updatedAt: number;
 };
-export type Settings = { clientId: string; roomName: string; showAc: boolean; showStatuses: boolean };
+export type Settings = { clientId: string; roomName: string; showHp: boolean; showAc: boolean; showStatuses: boolean };
 
 export function normalizeName(value: string) {
     return value.toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

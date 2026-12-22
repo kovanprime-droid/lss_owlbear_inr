@@ -3,7 +3,7 @@ import { badgeTexts } from '../src/badges';
 import { CLASH, type Settings, type Snapshot } from '../src/keys';
 import { clashPatch, matchCharacter } from '../src/match';
 
-const settings: Settings = { clientId: 'x', roomName: 'r', showAc: true, showStatuses: true };
+const settings: Settings = { clientId: 'x', roomName: 'r', showHp: true, showAc: true, showStatuses: true };
 // Trimmed from the LSS docs example (reference/characters).
 const mira: Snapshot = { characterId: '654000000000000000000002', name: 'Мира Янтарная',
     hp: { current: 16, max: 20, temp: 0, isDying: false, deathFails: 0, deathSuccesses: 0 }, ac: 16,
@@ -42,7 +42,9 @@ describe('clashPatch', () => {
 
 describe('badgeTexts', () => {
     it('shows AC and no status badge for a healthy character', () =>
-        expect(badgeTexts(mira, settings)).toEqual({ ac: '🛡 16', status: undefined }));
+        expect(badgeTexts(mira, settings)).toEqual({ ac: '❤ 16/20  🛡 16', status: undefined }));
+    it('adds temp HP between HP and AC', () =>
+        expect(badgeTexts({ ...mira, hp: { ...mira.hp, temp: 5 } }, settings).ac).toBe('❤ 16/20  ✚5  🛡 16'));
     it('lists conditions with icons, two per line, and exhaustion once', () => {
         const s = { ...mira, exhaustion: 2, statuses: [
             { kind: 'condition', id: 'prone', name: 'Лежит' },
@@ -56,5 +58,5 @@ describe('badgeTexts', () => {
         expect(badgeTexts(s, settings).status).toBe('💀 При смерти ✔1 ✖2');
     });
     it('respects the toggles', () =>
-        expect(badgeTexts(mira, { ...settings, showAc: false })).toEqual({ ac: undefined, status: undefined }));
+        expect(badgeTexts(mira, { ...settings, showHp: false, showAc: false })).toEqual({ ac: undefined, status: undefined }));
 });

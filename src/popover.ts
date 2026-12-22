@@ -81,17 +81,18 @@ OBR.onReady(async () => {
           </ul>
 
           <h2>Значки на жетонах</h2>
-          <label class="row"><input id="showAc" type="checkbox" ${settings.showAc ? 'checked' : ''}> КД и временные ХП</label>
+          <label class="row"><input id="showHp" type="checkbox" ${settings.showHp ? 'checked' : ''}> ХП (текущие/макс. и временные)</label>
+          <label class="row"><input id="showAc" type="checkbox" ${settings.showAc ? 'checked' : ''}> КД</label>
           <label class="row"><input id="showStatuses" type="checkbox" ${settings.showStatuses ? 'checked' : ''}> Состояния</label>
-          <p class="muted">ХП и макс. ХП записываются в Clash. Полоску показывает сам Clash.</p>`;
+          <p class="muted">ХП, макс. ХП и КД также записываются в Clash.</p>`;
 
         const input = (id: string) => document.getElementById(id) as HTMLInputElement;
         const save = () => writeSettings({
             ...readSettings(), clientId: input('clientId').value.trim(), roomName: input('roomName').value.trim() || 'Стол Owlbear',
-            showAc: input('showAc').checked, showStatuses: input('showStatuses').checked,
+            showHp: input('showHp').checked, showAc: input('showAc').checked, showStatuses: input('showStatuses').checked,
         });
         for (const id of ['clientId', 'roomName']) input(id).addEventListener('change', () => { save(); render(); });
-        for (const id of ['showAc', 'showStatuses']) input(id).addEventListener('change', save);
+        for (const id of ['showHp', 'showAc', 'showStatuses']) input(id).addEventListener('change', save);
         document.getElementById('copy')?.addEventListener('click', async () => {
             await navigator.clipboard.writeText(binding!.roomCode).catch(() => {});
             await OBR.notification.show('Код скопирован', 'SUCCESS');
