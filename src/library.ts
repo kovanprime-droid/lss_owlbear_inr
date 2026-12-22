@@ -32,6 +32,13 @@ export function findCreature(name: string, library = readLibrary()) {
     return library.find(c => normalizeName(c.unitName) === n);
 }
 
+/** A token name the GM chose (not an image file name left by upload). Players see this one. */
+export function shownName(item: Item): string | undefined {
+    const name = item.name?.trim();
+    if (!name || /\.(png|jpe?g|webp|gif)\b|\btoken\b|^\d{3,}/i.test(name)) return undefined;
+    return name;
+}
+
 /** What Clash itself writes onto a token when a unit joins it with this card. */
 export function creatureMetadata(item: Item, creature: Creature, join = true): Record<string, unknown> {
     const meta: Record<string, unknown> = {};
@@ -41,6 +48,11 @@ export function creatureMetadata(item: Item, creature: Creature, join = true): R
     }
     // Joining the initiative list is the GM's call: only "Add all to Clash" does it.
     if (join) meta[CLASH.member] = true;
+    // Keep the GM's cover name ("Жуткая тварь") as the unit name, as Clash's own "Add to Clash!" does:
+    // players can see it, and the real name would send them to the bestiary. The real name stays
+    // in the card's description.
+    const cover = shownName(item);
+    if (cover) meta[CLASH.name] = cover;
     meta[CLASH.id] = item.id;
     meta[CLASH.hp] = creature.maxHP;
     meta[CLASH.hpMax] = creature.maxHP;
@@ -67,7 +79,8 @@ export function npcSnapshot(item: Item): Snapshot | undefined {
     const ac = n(m[CLASH.ac]);
     return {
         characterId: item.id,
-        name: String(m[CLASH.name] ?? item.name),
+        // Players see the token's own name: the GM gives NPCs cover names.
+        name: shownName(item) ?? String(m[CLASH.name] ?? item.name),
         hp: { current, max, temp: Number.isFinite(temp) ? temp : 0 },
         ac: Number.isFinite(ac) ? ac : undefined,
     };
