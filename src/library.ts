@@ -1,5 +1,5 @@
 import OBR, { type Item } from '@owlbear-rodeo/sdk';
-import { CLASH, normalizeName } from './keys';
+import { CLASH, META, normalizeName, type Snapshot } from './keys';
 
 /** A creature card in the shape of Clash's "Import Custom JSON". */
 export type Creature = Record<string, unknown> & { unitName: string; maxHP: number };
@@ -45,6 +45,7 @@ export function creatureMetadata(item: Item, creature: Creature, join = true): R
     meta[CLASH.hp] = creature.maxHP;
     meta[CLASH.hpMax] = creature.maxHP;
     meta[NS + 'clash_isMonster'] = true;
+    meta[META.npc] = true;
     meta[NS + 'clash_ownerid'] ??= item.createdUserId;
     if (!(CLASH.initiative in item.metadata)) meta[CLASH.initiative] = 0;
     return meta;
@@ -54,4 +55,20 @@ export async function applyCreature(itemIds: string[], creature: Creature) {
     await OBR.scene.items.updateItems(itemIds, drafts => {
         for (const d of drafts) Object.assign(d.metadata, creatureMetadata(d, creature, false));
     });
+}
+
+/** An NPC's badge data, read live from its Clash values (the GM changes HP in Clash). */
+export function npcSnapshot(item: Item): Snapshot | undefined {
+    const m = item.metadata;
+    const n = (v: unknown) => (v === '' || v === undefined || v === null ? 0 : Number(v));
+    const current = n(m[CLASH.hp]), max = n(m[CLASH.hpMax]);
+    if (!Number.isFinite(current) || !Number.isFinite(max)) return;
+    const temp = n(m[CLASH.temp]);
+    const ac = n(m[CLASH.ac]);
+    return {
+        characterId: item.id,
+        name: String(m[CLASH.name] ?? item.name),
+        hp: { current, max, temp: Number.isFinite(temp) ? temp : 0 },
+        ac: Number.isFinite(ac) ? ac : undefined,
+    };
 }

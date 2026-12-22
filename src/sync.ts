@@ -1,7 +1,7 @@
 import OBR, { buildText, type Item, type Text } from '@owlbear-rodeo/sdk';
 import { badgeTexts } from './badges';
 import { clashPatch, inClash, matchCharacter } from './match';
-import { creatureMetadata, findCreature, readLibrary } from './library';
+import { creatureMetadata, findCreature, npcSnapshot, readLibrary } from './library';
 import { CLASH, META, type LiveState, type Settings } from './shared';
 
 type Badge = { role: 'att' | 'name'; owner: string };
@@ -71,11 +71,14 @@ async function syncOnce(live: LiveState, settings: Settings) {
     const want: { owner: Item; role: Badge['role']; text: string; visible: boolean }[] = [];
     for (const token of tokens) {
         const id = bind[token.id] ?? token.metadata[META.characterId];
-        if (typeof id !== 'string' || !id || !known.has(id)) continue;
-        // The sheet's name is shown to everyone, also on the GM's tokens.
-        const name = live.snapshots[id]?.name || live.roster.find(c => c.characterId === id)?.name;
+        const lss = typeof id === 'string' && !!id && known.has(id);
+        // NPCs from the library: name and stats come from their Clash values.
+        const snapshot = lss ? live.snapshots[id as string] : token.metadata[META.npc] === true ? npcSnapshot(token) : undefined;
+        if (!lss && !snapshot) continue;
+        // The name is shown to everyone, also on the GM's tokens.
+        const name = snapshot?.name || live.roster.find(c => c.characterId === id)?.name;
         if (settings.showName !== false && name) want.push({ owner: token, role: 'name', text: name, visible: true });
-        const texts = badgeTexts(live.snapshots[id], settings);
+        const texts = badgeTexts(snapshot, settings);
         const text = [texts.ac, texts.status].filter(Boolean).join('\n');
         // A hidden item is drawn for the GM only. A hidden token hides its attachments anyway.
         if (text) want.push({ owner: token, role: 'att', text, visible: !gmOnly(token) });
