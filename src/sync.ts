@@ -87,6 +87,7 @@ async function syncOnce(live: LiveState, settings: Settings) {
             for (const d of drafts) {
                 const text = byId.get(d.id)!;
                 d.text.plainText = text;
+                d.text.type = 'PLAIN';
                 if (typeof d.text.height === 'number') d.text.height = textHeight(text, d.text.style.fontSize);
             }
         });
@@ -107,6 +108,7 @@ async function buildBadge(owner: Item, role: Badge['role'], text: string) {
     const fontSize = Math.max(6, Math.round(tokenWidth * 0.17));
     const width = Math.round(tokenWidth * 3.2);
     return buildText()
+        .textType('PLAIN') // the builder defaults to an empty rich text
         .plainText(text)
         .width(width)
         .height(textHeight(text, fontSize))
