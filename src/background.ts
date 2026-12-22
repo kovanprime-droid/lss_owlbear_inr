@@ -113,6 +113,16 @@ OBR.onReady(async () => {
         embed: { url: new URL('dup.html', new URL(import.meta.env.BASE_URL, location.origin)).href, height: 170 },
     });
 
+    OBR.contextMenu.create({
+        id: `${EXT}/library`,
+        icons: [{
+            icon: new URL('icon-book.svg', new URL(import.meta.env.BASE_URL, location.origin)).href,
+            label: 'Карточка из библиотеки',
+            filter: { roles: ['GM'], every: [{ key: 'layer', value: 'CHARACTER' }, { key: 'type', value: 'IMAGE' }] },
+        }],
+        embed: { url: new URL('lib.html', new URL(import.meta.env.BASE_URL, location.origin)).href, height: 320 },
+    });
+
     start();
 });
 

@@ -21,3 +21,7 @@ input[type=text] { width: 100%; box-sizing: border-box; padding: 6px; border-rad
 .error { color: #ff8787; white-space: pre-wrap; }
 .dup input[type=number] { width: 70px; padding: 4px; border-radius: 6px; border: 1px solid #555; background: #1b1b1b; color: #eee; }
 .dup .row { justify-content: space-between; }
+
+.roster { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; margin-top: 6px; }
+.roster button { text-align: left; }
+body.embed input[type=search] { width: 100%; box-sizing: border-box; }

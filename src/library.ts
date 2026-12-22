@@ -1,0 +1,56 @@
+import OBR, { type Item } from '@owlbear-rodeo/sdk';
+import { CLASH, normalizeName } from './keys';
+
+/** A creature card in the shape of Clash's "Import Custom JSON". */
+export type Creature = Record<string, unknown> & { unitName: string; maxHP: number };
+
+const KEY = 'lss-obr:library';
+const NS = 'com.battle-system.clash/';
+/** Clash names two metadata keys differently from its JSON fields. */
+const RENAMED: Record<string, string> = { legendaryDescription: 'clash_legendaryDesc', ownerId: 'clash_ownerid' };
+
+export function readLibrary(): Creature[] {
+    try {
+        const value = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+        return Array.isArray(value) ? value : [];
+    } catch { return []; }
+}
+
+export function writeLibrary(creatures: Creature[]) {
+    localStorage.setItem(KEY, JSON.stringify(creatures));
+}
+
+/** Accepts one card or a list; keeps only entries that look like cards. */
+export function parseLibrary(text: string): Creature[] {
+    const value = JSON.parse(text);
+    const list = Array.isArray(value) ? value : [value];
+    return list.filter((c): c is Creature => c && typeof c.unitName === 'string' && typeof c.maxHP === 'number');
+}
+
+export function findCreature(name: string, library = readLibrary()) {
+    const n = normalizeName(name);
+    return library.find(c => normalizeName(c.unitName) === n);
+}
+
+/** What Clash itself writes onto a token when a unit joins it with this card. */
+export function creatureMetadata(item: Item, creature: Creature): Record<string, unknown> {
+    const meta: Record<string, unknown> = {};
+    for (const [field, value] of Object.entries(creature)) {
+        if (field === 'dataSlug') continue;
+        meta[NS + (RENAMED[field] ?? 'clash_' + field)] = value;
+    }
+    meta[CLASH.member] = true;
+    meta[CLASH.id] = item.id;
+    meta[CLASH.hp] = creature.maxHP;
+    meta[CLASH.hpMax] = creature.maxHP;
+    meta[NS + 'clash_isMonster'] = true;
+    meta[NS + 'clash_ownerid'] ??= item.createdUserId;
+    if (!(CLASH.initiative in item.metadata)) meta[CLASH.initiative] = 0;
+    return meta;
+}
+
+export async function applyCreature(itemIds: string[], creature: Creature) {
+    await OBR.scene.items.updateItems(itemIds, drafts => {
+        for (const d of drafts) Object.assign(d.metadata, creatureMetadata(d, creature));
+    });
+}

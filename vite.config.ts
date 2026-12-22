@@ -13,6 +13,7 @@ export default defineConfig({
                 bind: resolve(__dirname, 'bind.html'),
                 callback: resolve(__dirname, 'callback.html'),
                 dup: resolve(__dirname, 'dup.html'),
+                lib: resolve(__dirname, 'lib.html'),
             },
         },
     },

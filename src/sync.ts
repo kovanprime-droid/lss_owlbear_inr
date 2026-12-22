@@ -1,6 +1,7 @@
 import OBR, { buildText, type Item, type Text } from '@owlbear-rodeo/sdk';
 import { badgeTexts } from './badges';
 import { clashPatch, inClash, matchCharacter } from './match';
+import { creatureMetadata, findCreature, readLibrary } from './library';
 import { CLASH, META, type LiveState, type Settings } from './shared';
 
 type Badge = { role: 'att'; owner: string };
@@ -183,9 +184,12 @@ export async function addAllToClash() {
         .filter(i => i.layer === 'CHARACTER' && i.type === 'IMAGE'
             && (i.metadata[CLASH.member] !== true || i.metadata[CLASH.id] !== i.id));
     if (!tokens.length) return 0;
+    const library = readLibrary();
     await OBR.scene.items.updateItems(tokens.map(t => t.id), drafts => {
         for (const d of drafts) {
             const fresh = !(CLASH.id in d.metadata);
+            const creature = fresh ? findCreature(d.name, library) : undefined;
+            if (creature) { Object.assign(d.metadata, creatureMetadata(d, creature)); continue; }
             d.metadata[CLASH.member] = true;
             d.metadata[CLASH.id] = d.id;
             if (fresh) {

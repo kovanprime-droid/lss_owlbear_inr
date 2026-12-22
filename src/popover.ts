@@ -1,6 +1,7 @@
 import OBR, { type Item } from '@owlbear-rodeo/sdk';
 import { connectRoom } from './oauth';
 import { addAllToClash } from './sync';
+import { parseLibrary, readLibrary, writeLibrary } from './library';
 import {
     META, channel, onChannel, readLive, readSettings, redirectUri, roomStore, storeKey, writeSettings,
     type Snapshot,
@@ -94,6 +95,10 @@ OBR.onReady(async () => {
           <div class="row"><button id="addAllClash">Add all to Clash</button></div>
           <p class="muted">Добавляет в Clash все жетоны сцены, которых там ещё нет, включая скрытые.</p>
 
+          <h2>Библиотека НПС</h2>
+          <p class="muted">Карточек: ${readLibrary().length}. ПКМ по жетонам → «Карточка из библиотеки». «Add all to Clash» сам берёт карточку, если имя жетона совпадает с существом.</p>
+          <label class="row">Загрузить файл <input id="libFile" type="file" accept=".json,application/json"></label>
+
           <h2>Значки на жетонах</h2>
           <label class="row"><input id="showHp" type="checkbox" ${settings.showHp ? 'checked' : ''}> ХП (текущие/макс. и временные)</label>
           <label class="row"><input id="showAc" type="checkbox" ${settings.showAc ? 'checked' : ''}> КД</label>
@@ -121,6 +126,20 @@ OBR.onReady(async () => {
             } catch (e) {
                 await OBR.notification.show('Не получилось: ' + (e instanceof Error ? e.message : String(e)), 'ERROR');
             }
+        });
+        document.getElementById('libFile')?.addEventListener('change', async event => {
+            const file = (event.target as HTMLInputElement).files?.[0];
+            if (!file) return;
+            try {
+                const cards = parseLibrary(await file.text());
+                const byName = new Map(readLibrary().map(c => [c.unitName, c]));
+                for (const c of cards) byName.set(c.unitName, c);
+                writeLibrary([...byName.values()]);
+                await OBR.notification.show(`Загружено карточек: ${cards.length}`, 'SUCCESS');
+            } catch (e) {
+                await OBR.notification.show('Файл не прочитан: ' + (e instanceof Error ? e.message : String(e)), 'ERROR');
+            }
+            render();
         });
         document.getElementById('disconnect')?.addEventListener('click', () => {
             localStorage.removeItem(key);
