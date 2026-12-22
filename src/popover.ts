@@ -37,7 +37,15 @@ OBR.onReady(async () => {
     let tokens: Item[] = [];
 
     let badgeCount = 0;
+    let debug = '';
+    async function loadDebug() {
+        const ids = (await OBR.player.getSelection()) ?? [];
+        const [item] = ids.length ? await OBR.scene.items.getItems([ids[0]]) : [];
+        debug = item ? Object.entries(item.metadata)
+            .map(([k, v]) => `${k.replace('com.battle-system.', '')} = ${JSON.stringify(v).slice(0, 60)}`).join('\n') : '';
+    }
     async function loadTokens() {
+        await loadDebug().catch(() => {});
         const ready = await OBR.scene.isReady();
         tokens = ready ? await OBR.scene.items.getItems(i => typeof i.metadata[META.characterId] === 'string') : [];
         badgeCount = ready ? (await OBR.scene.items.getItems(i => META.badge in i.metadata)).length : 0;
@@ -92,6 +100,7 @@ OBR.onReady(async () => {
           <label class="row"><input id="showStatuses" type="checkbox" ${settings.showStatuses ? 'checked' : ''}> Состояния</label>
           <p class="muted">ХП, макс. ХП и КД также записываются в Clash.</p>
           <p class="muted">Подписей на сцене: ${badgeCount}</p>
+          ${debug ? `<details open><summary>Данные выделенного жетона</summary><pre style="white-space:pre-wrap;font-size:10px">${esc(debug)}</pre></details>` : ''}
           ${localStorage.getItem('lss-obr:syncError') ? `<div class="error">Ошибка обновления жетонов: ${esc(localStorage.getItem('lss-obr:syncError'))}</div>` : ''}`;
 
         const input = (id: string) => document.getElementById(id) as HTMLInputElement;
@@ -133,6 +142,7 @@ OBR.onReady(async () => {
     const typing = () => document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'text';
     onChannel(() => { if (!typing()) render(); });
     OBR.scene.items.onChange(async () => { await loadTokens(); render(); });
+    OBR.player.onChange(async () => { await loadDebug().catch(() => {}); if (!typing()) render(); });
     await loadTokens();
     render();
 });
