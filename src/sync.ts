@@ -1,7 +1,7 @@
 import OBR, { buildText, type Item, type Text } from '@owlbear-rodeo/sdk';
 import { badgeTexts } from './badges';
 import { clashPatch, inClash, matchCharacter } from './match';
-import { META, type LiveState, type Settings } from './shared';
+import { CLASH, META, type LiveState, type Settings } from './shared';
 
 type Badge = { role: 'att'; owner: string };
 const badgeOf = (item: Item) => item.metadata[META.badge] as Badge | undefined;
@@ -158,4 +158,17 @@ export async function setBinding(tokenIds: string[], characterId: string | null)
     await OBR.scene.items.updateItems(tokenIds, drafts => {
         for (const d of drafts) d.metadata[META.characterId] = characterId ?? '';
     });
+}
+
+/** An initiative roll from the sheet: put its total into Clash on every token bound to that character. */
+export async function setInitiative(characterId: string, total: number) {
+    const tokens = (await OBR.scene.items.getItems()).filter(i => i.metadata[META.characterId] === characterId && inClash(i));
+    if (!tokens.length) return 0;
+    await OBR.scene.items.updateItems(tokens.map(t => t.id), drafts => {
+        for (const d of drafts) {
+            // Keep whatever type Clash already stores there.
+            d.metadata[CLASH.initiative] = typeof d.metadata[CLASH.initiative] === 'string' ? String(total) : total;
+        }
+    });
+    return tokens.length;
 }

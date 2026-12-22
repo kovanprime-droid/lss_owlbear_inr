@@ -16,6 +16,7 @@ export const CLASH = {
     temp: 'com.battle-system.clash/clash_tempHP',
     ac: 'com.battle-system.clash/clash_armorClass',
     name: 'com.battle-system.clash/clash_unitName',
+    initiative: 'com.battle-system.clash/clash_initiative',
 } as const;
 
 export type Hp = { current: number; max: number; temp?: number; isDying?: boolean; deathFails?: number; deathSuccesses?: number };

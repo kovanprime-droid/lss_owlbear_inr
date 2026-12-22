@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { badgeTexts } from '../src/badges';
 import { CLASH, type Settings, type Snapshot } from '../src/keys';
-import { clashPatch, matchCharacter } from '../src/match';
+import { clashPatch, initiativeRoll, matchCharacter } from '../src/match';
 
 const settings: Settings = { clientId: 'x', roomName: 'r', showHp: true, showAc: true, showStatuses: true };
 // Trimmed from the LSS docs example (reference/characters).
@@ -60,4 +60,16 @@ describe('badgeTexts', () => {
     });
     it('respects the toggles', () =>
         expect(badgeTexts(mira, { ...settings, showHp: false, showAc: false })).toEqual({ ac: undefined, status: undefined }));
+});
+
+describe('initiativeRoll', () => {
+    it('takes the total of a roll titled as initiative', () => {
+        expect(initiativeRoll({ id: 'r', characterId: 'c', roll: { record: { notation: '1d20+3', total: 17 }, display: { title: 'Инициатива' } } }))
+            .toEqual({ characterId: 'c', total: 17 });
+        expect(initiativeRoll({ characterId: 'c', roll: { record: { total: 9 }, source: { kind: 'initiative.roll' } } }))
+            .toEqual({ characterId: 'c', total: 9 });
+    });
+    it('ignores other rolls', () => {
+        expect(initiativeRoll({ characterId: 'c', roll: { record: { notation: '1d20+5', total: 12 }, display: { title: 'Атака' } } })).toBeUndefined();
+    });
 });

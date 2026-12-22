@@ -4,7 +4,8 @@ import {
     EXT, connection, onChannel, readLive, readSettings, roomStore, storeKey, writeLive,
     type LiveState, type RosterEntry, type Snapshot,
 } from './shared';
-import { scheduleSync, setBinding } from './sync';
+import { initiativeRoll } from './match';
+import { setInitiative, scheduleSync, setBinding } from './sync';
 
 /**
  * Runs unseen in every Owlbear tab of the room, but only the GM's tab connects to LSS:
@@ -55,6 +56,9 @@ OBR.onReady(async () => {
                     if (state.snapshot || !(state.characterId in live.snapshots)) {
                         live.snapshots[state.characterId] = state.snapshot ?? null;
                     }
+                } else if (event === 'roll') {
+                    handleRoll(data);
+                    return;
                 } else return;
                 publish();
                 sync();
@@ -111,3 +115,13 @@ OBR.onReady(async () => {
 
     start();
 });
+
+function handleRoll(data: unknown) {
+    // Last rolls for diagnostics: the roll event shape is not documented in detail.
+    try {
+        const log = JSON.parse(localStorage.getItem('lss-obr:rolls') ?? '[]') as unknown[];
+        localStorage.setItem('lss-obr:rolls', JSON.stringify([data, ...log].slice(0, 5)));
+    } catch { /* ignore */ }
+    const roll = initiativeRoll(data);
+    if (roll) void setInitiative(roll.characterId, roll.total).catch(error => console.warn('[lss-obr] initiative failed', error));
+}

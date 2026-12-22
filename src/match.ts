@@ -42,3 +42,14 @@ export function clashPatch(item: Item, snapshot: Snapshot) {
     return patch;
 }
 
+
+/** The roll event does not name the roll kind in a fixed field, so look for "initiative" anywhere but the numbers. */
+export function initiativeRoll(data: unknown): { characterId: string; total: number } | undefined {
+    const value = data as { characterId?: unknown; roll?: { record?: { total?: unknown } } } | undefined;
+    const total = value?.roll?.record?.total;
+    if (typeof value?.characterId !== 'string' || typeof total !== 'number' || !Number.isFinite(total)) return;
+    const { record: _record, ...rest } = value.roll as Record<string, unknown>;
+    const text = JSON.stringify(rest).toLowerCase();
+    return /initiative|инициатив/.test(text) ? { characterId: value.characterId, total } : undefined;
+}
+
