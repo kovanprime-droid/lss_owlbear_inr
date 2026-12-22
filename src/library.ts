@@ -33,13 +33,14 @@ export function findCreature(name: string, library = readLibrary()) {
 }
 
 /** What Clash itself writes onto a token when a unit joins it with this card. */
-export function creatureMetadata(item: Item, creature: Creature): Record<string, unknown> {
+export function creatureMetadata(item: Item, creature: Creature, join = true): Record<string, unknown> {
     const meta: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(creature)) {
         if (field === 'dataSlug') continue;
         meta[NS + (RENAMED[field] ?? 'clash_' + field)] = value;
     }
-    meta[CLASH.member] = true;
+    // Joining the initiative list is the GM's call: only "Add all to Clash" does it.
+    if (join) meta[CLASH.member] = true;
     meta[CLASH.id] = item.id;
     meta[CLASH.hp] = creature.maxHP;
     meta[CLASH.hpMax] = creature.maxHP;
@@ -51,6 +52,6 @@ export function creatureMetadata(item: Item, creature: Creature): Record<string,
 
 export async function applyCreature(itemIds: string[], creature: Creature) {
     await OBR.scene.items.updateItems(itemIds, drafts => {
-        for (const d of drafts) Object.assign(d.metadata, creatureMetadata(d, creature));
+        for (const d of drafts) Object.assign(d.metadata, creatureMetadata(d, creature, false));
     });
 }
