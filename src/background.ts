@@ -98,5 +98,15 @@ OBR.onReady(async () => {
         onClick: context => void setBinding(context.items.map(i => i.id), null),
     });
 
+    await OBR.contextMenu.create({
+        id: `${EXT}/duplicate`,
+        icons: [{
+            icon: new URL('icon-copy.svg', new URL(import.meta.env.BASE_URL, location.origin)).href,
+            label: 'Размножить жетон',
+            filter: { roles: ['GM'], every: [{ key: 'layer', value: 'CHARACTER' }, { key: 'type', value: 'IMAGE' }], max: 1 },
+        }],
+        embed: { url: new URL('dup.html', new URL(import.meta.env.BASE_URL, location.origin)).href, height: 170 },
+    });
+
     start();
 });

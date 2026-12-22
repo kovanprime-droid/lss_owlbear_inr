@@ -12,6 +12,7 @@ export default defineConfig({
                 background: resolve(__dirname, 'background.html'),
                 bind: resolve(__dirname, 'bind.html'),
                 callback: resolve(__dirname, 'callback.html'),
+                dup: resolve(__dirname, 'dup.html'),
             },
         },
     },

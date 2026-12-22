@@ -3,7 +3,7 @@ import { badgeTexts } from './badges';
 import { clashPatch, inClash, matchCharacter } from './match';
 import { META, type LiveState, type Settings } from './shared';
 
-type Badge = { role: 'info'; owner: string };
+type Badge = { role: 'under'; owner: string };
 const badgeOf = (item: Item) => item.metadata[META.badge] as Badge | undefined;
 
 let running: Promise<void> | undefined;
@@ -70,7 +70,7 @@ async function syncOnce(live: LiveState, settings: Settings) {
         if (typeof id !== 'string' || !id || !known.has(id)) continue;
         const texts = badgeTexts(live.snapshots[id], settings);
         const text = [texts.ac, texts.status].filter(Boolean).join('\n');
-        if (text) want.push({ owner: token, role: 'info', text });
+        if (text) want.push({ owner: token, role: 'under', text });
     }
     const existing = new Map(badges.map(b => [`${badgeOf(b)!.owner}:${badgeOf(b)!.role}`, b as Text]));
     const keep = new Set<string>();
@@ -131,7 +131,8 @@ async function buildBadge(owner: Item, role: Badge['role'], text: string) {
         .padding(0)
         .position({ x: bounds.center.x - width / 2, y: bounds.max.y + fontSize * 0.15 })
         .attachedTo(owner.id)
-        .layer('ATTACHMENT')
+        // Text on the ATTACHMENT layer isn't drawn; NOTE is where Token Counter puts its numbers too.
+        .layer('NOTE')
         .locked(true)
         .disableHit(true)
         .disableAttachmentBehavior(['ROTATION', 'COPY'])
