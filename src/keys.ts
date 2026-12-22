@@ -2,7 +2,7 @@ export const EXT = 'app.lss-owlbear-sync';
 /** Token metadata keys of this extension. */
 export const META = {
     characterId: `${EXT}/characterId`,
-    /** Marks attachments drawn by this extension: `{ role: 'top' | 'status', owner: tokenId }`. */
+    /** Marks attachments drawn by this extension: `{ role: 'info', owner: tokenId }`. */
     badge: `${EXT}/badge`,
 } as const;
 

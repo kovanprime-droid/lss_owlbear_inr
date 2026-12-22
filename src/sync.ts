@@ -1,9 +1,9 @@
-import OBR, { buildLabel, type Item, type Label } from '@owlbear-rodeo/sdk';
+import OBR, { buildText, type Item, type Text } from '@owlbear-rodeo/sdk';
 import { badgeTexts } from './badges';
 import { clashPatch, inClash, matchCharacter } from './match';
 import { META, type LiveState, type Settings } from './shared';
 
-type Badge = { role: 'top' | 'status'; owner: string };
+type Badge = { role: 'info'; owner: string };
 const badgeOf = (item: Item) => item.metadata[META.badge] as Badge | undefined;
 
 let running: Promise<void> | undefined;
@@ -62,14 +62,13 @@ async function syncOnce(live: LiveState, settings: Settings) {
         const id = bind[token.id] ?? token.metadata[META.characterId];
         if (typeof id !== 'string' || !id || !known.has(id)) continue;
         const texts = badgeTexts(live.snapshots[id], settings);
-        if (texts.ac) want.push({ owner: token, role: 'top', text: texts.ac });
-        if (texts.status) want.push({ owner: token, role: 'status', text: texts.status });
+        const text = [texts.ac, texts.status].filter(Boolean).join('\n');
+        if (text) want.push({ owner: token, role: 'info', text });
     }
-    const existing = new Map(badges.map(b => [`${badgeOf(b)!.owner}:${badgeOf(b)!.role}`, b as Label]));
+    const existing = new Map(badges.map(b => [`${badgeOf(b)!.owner}:${badgeOf(b)!.role}`, b as Text]));
     const keep = new Set<string>();
     const toUpdate: { id: string; text: string }[] = [];
     const toAdd: Item[] = [];
-    const dpi = await OBR.scene.grid.getDpi();
     for (const w of want) {
         const key = `${w.owner.id}:${w.role}`;
         const found = existing.get(key);
@@ -78,53 +77,58 @@ async function syncOnce(live: LiveState, settings: Settings) {
             if (found.text.plainText !== w.text) toUpdate.push({ id: found.id, text: w.text });
             continue;
         }
-        toAdd.push(await buildBadge(w.owner, w.role, w.text, dpi));
+        toAdd.push(await buildBadge(w.owner, w.role, w.text));
     }
     const toDelete = badges.filter(b => !keep.has(b.id)).map(b => b.id);
     if (toDelete.length) await OBR.scene.items.deleteItems(toDelete);
     if (toUpdate.length) {
         const byId = new Map(toUpdate.map(u => [u.id, u.text]));
-        await OBR.scene.items.updateItems<Label>([...byId.keys()], drafts => {
-            for (const d of drafts) d.text.plainText = byId.get(d.id)!;
+        await OBR.scene.items.updateItems<Text>([...byId.keys()], drafts => {
+            for (const d of drafts) {
+                const text = byId.get(d.id)!;
+                d.text.plainText = text;
+                if (typeof d.text.height === 'number') d.text.height = textHeight(text, d.text.style.fontSize);
+            }
         });
     }
     if (toAdd.length) await OBR.scene.items.addItems(toAdd);
 }
 
-async function buildBadge(owner: Item, role: Badge['role'], text: string, dpi: number) {
+const LINE = 1.25;
+const textHeight = (text: string, fontSize: number) => Math.ceil(text.split('\n').length * fontSize * LINE + fontSize * 0.4);
+
+/**
+ * A text item under the token. Unlike labels, text scales with the map, so it stays
+ * in proportion to the token at any zoom. Above the token is left free for other extensions.
+ */
+async function buildBadge(owner: Item, role: Badge['role'], text: string) {
     const bounds = await OBR.scene.items.getItemBounds([owner.id]);
-    const size = Math.max(12, Math.round(dpi * 0.15));
-    const label = buildLabel()
+    const tokenWidth = Math.max(1, bounds.width);
+    const fontSize = Math.max(6, Math.round(tokenWidth * 0.17));
+    const width = Math.round(tokenWidth * 3.2);
+    return buildText()
         .plainText(text)
-        .fontSize(size)
-        .fontWeight(600)
-        .padding(Math.round(size * 0.3))
-        .cornerRadius(Math.round(size * 0.5))
-        .pointerWidth(0)
-        .pointerHeight(0)
+        .width(width)
+        .height(textHeight(text, fontSize))
+        .fontSize(fontSize)
+        .fontWeight(700)
+        .lineHeight(LINE)
+        .textAlign('CENTER')
+        .textAlignVertical('TOP')
+        .fillColor('#ffffff')
+        .strokeColor('#000000')
+        .strokeOpacity(0.9)
+        .strokeWidth(Math.max(1, Math.round(fontSize * 0.18)))
+        .padding(0)
+        .position({ x: bounds.center.x - width / 2, y: bounds.max.y + fontSize * 0.15 })
         .attachedTo(owner.id)
         .layer('ATTACHMENT')
         .locked(true)
         .disableHit(true)
         .disableAttachmentBehavior(['ROTATION', 'COPY'])
         .visible(owner.visible)
-        .metadata({ [META.badge]: { role, owner: owner.id } satisfies Badge });
-    if (role === 'top') {
-        label.position({ x: bounds.center.x, y: bounds.min.y })
-            .textAlign('CENTER')
-            .pointerDirection('DOWN')
-            .backgroundColor('#1f3a5f')
-            .backgroundOpacity(0.9)
-            .fillColor('#ffffff');
-    } else {
-        label.position({ x: bounds.center.x, y: bounds.max.y })
-            .pointerDirection('UP')
-            .backgroundColor('#4a1d1d')
-            .backgroundOpacity(0.85)
-            .fillColor('#ffffff')
-            .textAlign('CENTER');
-    }
-    return label.build();
+        .metadata({ [META.badge]: { role, owner: owner.id } satisfies Badge })
+        .build();
 }
 
 /** Manual binding from the context menu. `null` unbinds and stops auto-binding for this token. */
