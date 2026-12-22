@@ -32,9 +32,10 @@ describe('clashPatch', () => {
     it('writes nothing when Clash already agrees', () => {
         expect(clashPatch(token('Мира', { [CLASH.hp]: '16', [CLASH.hpMax]: 20, [CLASH.ac]: 16 }), mira)).toEqual({});
     });
-    it('fills temp HP only when the Clash column exists', () => {
+    it('writes temp HP even before Clash created its column, but not a needless zero', () => {
         const withTemp = { ...mira, hp: { ...mira.hp, temp: 5 } };
-        expect(clashPatch(token('Мира', { [CLASH.hp]: '16', [CLASH.hpMax]: 20, [CLASH.ac]: 16 }), withTemp)).toEqual({});
+        expect(clashPatch(token('Мира', { [CLASH.hp]: '16', [CLASH.hpMax]: 20, [CLASH.ac]: 16 }), withTemp)).toEqual({ [CLASH.temp]: '5' });
+        expect(clashPatch(token('Мира', { [CLASH.hp]: '16', [CLASH.hpMax]: 20, [CLASH.ac]: 16 }), mira)).toEqual({});
         expect(clashPatch(token('Мира', { [CLASH.hp]: '16', [CLASH.hpMax]: 20, [CLASH.ac]: 16, [CLASH.temp]: '0' }), withTemp))
             .toEqual({ [CLASH.temp]: '5' });
     });

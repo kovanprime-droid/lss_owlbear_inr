@@ -33,9 +33,10 @@ export function clashPatch(item: Item, snapshot: Snapshot) {
     const hp = snapshot.hp;
     if (hp && Number.isFinite(hp.current) && m[CLASH.hp] !== String(hp.current)) patch[CLASH.hp] = String(hp.current);
     if (hp && Number.isFinite(hp.max) && m[CLASH.hpMax] !== hp.max) patch[CLASH.hpMax] = hp.max;
-    if (CLASH.temp in m && hp) {
+    // Clash only creates this key once its temp HP column is used, so write it regardless.
+    if (hp) {
         const temp = String(hp.temp ?? 0);
-        if (m[CLASH.temp] !== temp) patch[CLASH.temp] = temp;
+        if (m[CLASH.temp] !== temp && !(temp === '0' && !(CLASH.temp in m))) patch[CLASH.temp] = temp;
     }
     if (typeof snapshot.ac === 'number' && m[CLASH.ac] !== snapshot.ac) patch[CLASH.ac] = snapshot.ac;
     return patch;
