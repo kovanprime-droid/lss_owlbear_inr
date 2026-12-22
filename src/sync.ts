@@ -77,11 +77,11 @@ async function syncOnce(live: LiveState, settings: Settings) {
         if (!lss && !snapshot) continue;
         // The name is shown to everyone, also on the GM's tokens.
         const name = snapshot?.name || live.roster.find(c => c.characterId === id)?.name;
-        if (settings.showName !== false && name) want.push({ owner: token, role: 'name', text: name, visible: true });
+        if (settings.showName !== false && name) want.push({ owner: token, role: 'name', text: name, visible: token.visible });
         const texts = badgeTexts(snapshot, settings);
         const text = [texts.ac, texts.status].filter(Boolean).join('\n');
-        // A hidden item is drawn for the GM only. A hidden token hides its attachments anyway.
-        if (text) want.push({ owner: token, role: 'att', text, visible: !gmOnly(token) });
+        // A hidden item is drawn for the GM only. Attachments don't follow the token's visibility by themselves.
+        if (text) want.push({ owner: token, role: 'att', text, visible: token.visible && !gmOnly(token) });
     }
     const existing = new Map(badges.map(b => [`${badgeOf(b)!.owner}:${badgeOf(b)!.role}`, b as Text]));
     const keep = new Set<string>();
