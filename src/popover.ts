@@ -35,10 +35,11 @@ OBR.onReady(async () => {
     let error = '';
     let tokens: Item[] = [];
 
+    let badgeCount = 0;
     async function loadTokens() {
-        tokens = (await OBR.scene.isReady())
-            ? await OBR.scene.items.getItems(i => typeof i.metadata[META.characterId] === 'string')
-            : [];
+        const ready = await OBR.scene.isReady();
+        tokens = ready ? await OBR.scene.items.getItems(i => typeof i.metadata[META.characterId] === 'string') : [];
+        badgeCount = ready ? (await OBR.scene.items.getItems(i => META.badge in i.metadata)).length : 0;
     }
 
     function render() {
@@ -84,7 +85,9 @@ OBR.onReady(async () => {
           <label class="row"><input id="showHp" type="checkbox" ${settings.showHp ? 'checked' : ''}> ХП (текущие/макс. и временные)</label>
           <label class="row"><input id="showAc" type="checkbox" ${settings.showAc ? 'checked' : ''}> КД</label>
           <label class="row"><input id="showStatuses" type="checkbox" ${settings.showStatuses ? 'checked' : ''}> Состояния</label>
-          <p class="muted">ХП, макс. ХП и КД также записываются в Clash.</p>`;
+          <p class="muted">ХП, макс. ХП и КД также записываются в Clash.</p>
+          <p class="muted">Подписей на сцене: ${badgeCount}</p>
+          ${localStorage.getItem('lss-obr:syncError') ? `<div class="error">Ошибка обновления жетонов: ${esc(localStorage.getItem('lss-obr:syncError'))}</div>` : ''}`;
 
         const input = (id: string) => document.getElementById(id) as HTMLInputElement;
         const save = () => writeSettings({

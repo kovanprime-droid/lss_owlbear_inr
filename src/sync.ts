@@ -15,7 +15,14 @@ export function scheduleSync(live: () => LiveState, settings: () => Settings) {
     running = (async () => {
         do {
             again = false;
-            try { await syncOnce(live(), settings()); } catch (error) { console.warn('[lss-obr] sync failed', error); }
+            try {
+                await syncOnce(live(), settings());
+                localStorage.removeItem('lss-obr:syncError');
+            } catch (error) {
+                console.warn('[lss-obr] sync failed', error);
+                const e = error as { message?: string; error?: { message?: string } } | undefined;
+                localStorage.setItem('lss-obr:syncError', String(e?.message ?? e?.error?.message ?? JSON.stringify(error)));
+            }
         } while (again);
     })().finally(() => { running = undefined; });
     return running;
