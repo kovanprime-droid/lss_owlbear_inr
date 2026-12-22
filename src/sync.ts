@@ -64,35 +64,37 @@ async function syncOnce(live: LiveState, settings: Settings) {
     }
 
     // 3. Badges (AC and conditions), drawn as labels attached to the token.
-    const want: { owner: Item; role: Badge['role']; text: string }[] = [];
+    const want: { owner: Item; role: Badge['role']; text: string; visible: boolean }[] = [];
     for (const token of tokens) {
         const id = bind[token.id] ?? token.metadata[META.characterId];
         if (typeof id !== 'string' || !id || !known.has(id)) continue;
         const texts = badgeTexts(live.snapshots[id], settings);
         const text = [texts.ac, texts.status].filter(Boolean).join('\n');
-        if (text) want.push({ owner: token, role: 'att', text });
+        // A hidden item is drawn for the GM only. A hidden token hides its attachments anyway.
+        if (text) want.push({ owner: token, role: 'att', text, visible: token.metadata[META.gmOnly] !== true });
     }
     const existing = new Map(badges.map(b => [`${badgeOf(b)!.owner}:${badgeOf(b)!.role}`, b as Text]));
     const keep = new Set<string>();
-    const toUpdate: { id: string; text: string }[] = [];
+    const toUpdate: { id: string; text: string; visible: boolean }[] = [];
     const toAdd: Item[] = [];
     for (const w of want) {
         const key = `${w.owner.id}:${w.role}`;
         const found = existing.get(key);
         if (found && found.attachedTo === w.owner.id) {
             keep.add(found.id);
-            if (found.text.plainText !== w.text) toUpdate.push({ id: found.id, text: w.text });
+            if (found.text.plainText !== w.text || found.visible !== w.visible) toUpdate.push({ id: found.id, text: w.text, visible: w.visible });
             continue;
         }
-        toAdd.push(await buildBadge(w.owner, w.role, w.text));
+        toAdd.push(await buildBadge(w.owner, w.role, w.text, w.visible));
     }
     const toDelete = badges.filter(b => !keep.has(b.id)).map(b => b.id);
     if (toDelete.length) await OBR.scene.items.deleteItems(toDelete);
     if (toUpdate.length) {
-        const byId = new Map(toUpdate.map(u => [u.id, u.text]));
+        const byId = new Map(toUpdate.map(u => [u.id, u]));
         await OBR.scene.items.updateItems<Text>([...byId.keys()], drafts => {
             for (const d of drafts) {
-                const text = byId.get(d.id)!;
+                const { text, visible } = byId.get(d.id)!;
+                d.visible = visible;
                 d.text.plainText = text;
                 d.text.type = 'PLAIN';
                 if (typeof d.text.height === 'number') d.text.height = textHeight(text, d.text.style.fontSize);
@@ -109,7 +111,7 @@ const textHeight = (text: string, fontSize: number) => Math.ceil(text.split('\n'
  * A text item under the token. Unlike labels, text scales with the map, so it stays
  * in proportion to the token at any zoom. Above the token is left free for other extensions.
  */
-async function buildBadge(owner: Item, role: Badge['role'], text: string) {
+async function buildBadge(owner: Item, role: Badge['role'], text: string, visible: boolean) {
     const bounds = await OBR.scene.items.getItemBounds([owner.id]);
     const tokenWidth = Math.max(1, bounds.width);
     const fontSize = Math.max(6, Math.round(tokenWidth * 0.17));
@@ -136,9 +138,16 @@ async function buildBadge(owner: Item, role: Badge['role'], text: string) {
         .locked(true)
         .disableHit(true)
         .disableAttachmentBehavior(['ROTATION', 'COPY'])
-        .visible(owner.visible)
+        .visible(visible)
         .metadata({ [META.badge]: { role, owner: owner.id } satisfies Badge })
         .build();
+}
+
+/** NPC tokens: their info is drawn for the GM only. */
+export async function setGmOnly(tokenIds: string[], gmOnly: boolean) {
+    await OBR.scene.items.updateItems(tokenIds, drafts => {
+        for (const d of drafts) d.metadata[META.gmOnly] = gmOnly;
+    });
 }
 
 /** Manual binding from the context menu. `null` unbinds and stops auto-binding for this token. */

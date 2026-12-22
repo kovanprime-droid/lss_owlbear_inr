@@ -4,6 +4,8 @@ export const META = {
     characterId: `${EXT}/characterId`,
     /** Marks attachments drawn by this extension: `{ role: 'att', owner: tokenId }`. */
     badge: `${EXT}/badge`,
+    /** `true` on NPC tokens: their info is shown to the GM only. */
+    gmOnly: `${EXT}/gmOnly`,
 } as const;
 
 /** Clash! (Battle-System) keeps its values on token metadata under this prefix. */

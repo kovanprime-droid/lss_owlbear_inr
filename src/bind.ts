@@ -1,6 +1,6 @@
 import OBR from '@owlbear-rodeo/sdk';
 import { META, readLive } from './shared';
-import { setBinding } from './sync';
+import { setBinding, setGmOnly } from './sync';
 
 const list = document.getElementById('list')!;
 const show = (text: string) => { list.textContent = text; };
@@ -18,6 +18,14 @@ OBR.onReady(async () => {
             return show('В комнате LSS пока нет персонажей. Откройте панель расширения и подключите комнату.');
         }
         const current = token.metadata[META.characterId];
+        const npc = document.createElement('label');
+        npc.className = 'row';
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = token.metadata[META.gmOnly] === true;
+        box.addEventListener('change', () => void setGmOnly([token.id], box.checked));
+        npc.append(box, ' НПС: подпись видна только мне');
+        list.append(npc);
         for (const character of live.roster) {
             const button = document.createElement('button');
             button.textContent = character.name;
