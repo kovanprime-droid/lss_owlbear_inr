@@ -8,6 +8,8 @@ export const META = {
     gmOnly: `${EXT}/gmOnly`,
     /** `true` on tokens that got a card from the NPC library: their info comes from Clash. */
     npc: `${EXT}/npc`,
+    /** `true` when the GM lets players see an NPC's name. */
+    showName: `${EXT}/showName`,
 } as const;
 
 /** Clash! (Battle-System) keeps its values on token metadata under this prefix. */

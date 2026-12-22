@@ -5,7 +5,7 @@ import {
     type LiveState, type RosterEntry, type Snapshot,
 } from './shared';
 import { initiativeRoll } from './match';
-import { setInitiative, scheduleSync, setBinding } from './sync';
+import { setShowName, setInitiative, scheduleSync, setBinding } from './sync';
 
 /**
  * Runs unseen in every Owlbear tab of the room, but only the GM's tab connects to LSS:
@@ -101,6 +101,25 @@ OBR.onReady(async () => {
             filter: { roles: ['GM'], some: [{ key: ['metadata', 'app.lss-owlbear-sync/characterId'], value: undefined, operator: '!=' }] },
         }],
         onClick: context => void setBinding(context.items.map(i => i.id), null),
+    });
+
+    const npcToken = [{ key: 'layer', value: 'CHARACTER' }, { key: 'type', value: 'IMAGE' }] as const;
+    const showKey = ['metadata', 'app.lss-owlbear-sync/showName'];
+    await OBR.contextMenu.create({
+        id: `${EXT}/showName`,
+        icons: [{
+            icon: new URL('icon-eye.svg', new URL(import.meta.env.BASE_URL, location.origin)).href,
+            label: 'Показывать имя',
+            filter: { roles: ['GM'], every: [...npcToken, { key: showKey, value: true, operator: '!=' }] },
+        }, {
+            icon: new URL('icon-eye-off.svg', new URL(import.meta.env.BASE_URL, location.origin)).href,
+            label: 'Скрыть имя',
+            filter: { roles: ['GM'], every: [...npcToken, { key: showKey, value: true }] },
+        }],
+        onClick: context => {
+            const show = context.items.some(i => i.metadata['app.lss-owlbear-sync/showName'] !== true);
+            void setShowName(context.items.map(i => i.id), show);
+        },
     });
 
     await OBR.contextMenu.create({

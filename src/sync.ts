@@ -87,7 +87,9 @@ async function syncOnce(live: LiveState, settings: Settings) {
         if (!lss && !snapshot) continue;
         // The name is shown to everyone, also on the GM's tokens.
         const name = snapshot?.name || live.roster.find(c => c.characterId === id)?.name;
-        if (settings.showName !== false && name) want.push({ owner: token, role: 'name', text: name, visible: token.visible });
+        // A sheet's name is public; an NPC's only once the GM ticks "Показывать имя" on it.
+        const nameShown = lss || token.metadata[META.showName] === true;
+        if (settings.showName !== false && name) want.push({ owner: token, role: 'name', text: name, visible: token.visible && nameShown });
         const texts = badgeTexts(snapshot, settings);
         const text = [texts.ac, texts.status].filter(Boolean).join('\n');
         // A hidden item is drawn for the GM only. Attachments don't follow the token's visibility by themselves.
@@ -225,3 +227,9 @@ export async function addAllToClash() {
 
 /** A card saved in Clash for this token: it has a unit name and max HP. */
 const hasClashCard = (token: Item) => CLASH.name in token.metadata && CLASH.hpMax in token.metadata;
+
+export async function setShowName(tokenIds: string[], show: boolean) {
+    await OBR.scene.items.updateItems(tokenIds, drafts => {
+        for (const d of drafts) d.metadata[META.showName] = show;
+    });
+}

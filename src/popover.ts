@@ -100,7 +100,7 @@ OBR.onReady(async () => {
           <label class="row">Загрузить файл <input id="libFile" type="file" accept=".json,application/json"></label>
 
           <h2>Значки на жетонах</h2>
-          <label class="row"><input id="showName" type="checkbox" ${settings.showName !== false ? 'checked' : ''}> Имя из листа (видно всем)</label>
+          <label class="row"><input id="showName" type="checkbox" ${settings.showName !== false ? 'checked' : ''}> Имена (у персонажей LSS видны всем, у НПС после ПКМ → «Показывать имя»)</label>
           <label class="row"><input id="showHp" type="checkbox" ${settings.showHp ? 'checked' : ''}> ХП (текущие/макс. и временные)</label>
           <label class="row"><input id="showAc" type="checkbox" ${settings.showAc ? 'checked' : ''}> КД</label>
           <label class="row"><input id="showStatuses" type="checkbox" ${settings.showStatuses ? 'checked' : ''}> Состояния</label>
