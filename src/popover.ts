@@ -117,8 +117,19 @@ OBR.onReady(async () => {
         for (const id of ['clientId', 'roomName']) input(id).addEventListener('change', () => { save(); render(); });
         for (const id of ['showName', 'showHp', 'showAc', 'showStatuses']) input(id).addEventListener('change', save);
         document.getElementById('copy')?.addEventListener('click', async () => {
-            await navigator.clipboard.writeText(binding!.roomCode).catch(() => {});
-            await OBR.notification.show('Код скопирован', 'SUCCESS');
+            const code = binding!.roomCode;
+            // The iframe may not get clipboard access: fall back to the old copy command.
+            let copied = await navigator.clipboard.writeText(code).then(() => true, () => false);
+            if (!copied) {
+                const area = document.createElement('textarea');
+                area.value = code;
+                area.style.position = 'fixed'; area.style.opacity = '0';
+                document.body.append(area);
+                area.select();
+                try { copied = document.execCommand('copy'); } catch { copied = false; }
+                area.remove();
+            }
+            await OBR.notification.show(copied ? `Код ${code} скопирован` : `Не удалось скопировать. Код: ${code}`, copied ? 'SUCCESS' : 'WARNING');
         });
         document.getElementById('addAllClash')?.addEventListener('click', async () => {
             try {
