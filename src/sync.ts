@@ -72,8 +72,8 @@ async function syncOnce(live: LiveState, settings: Settings) {
     for (const token of tokens) {
         const id = bind[token.id] ?? token.metadata[META.characterId];
         const lss = typeof id === 'string' && !!id && known.has(id);
-        // NPCs from the library: name and stats come from their Clash values.
-        const snapshot = lss ? live.snapshots[id as string] : token.metadata[META.npc] === true ? npcSnapshot(token) : undefined;
+        // NPCs (a library card or any card saved in Clash): name and stats come from their Clash values.
+        const snapshot = lss ? live.snapshots[id as string] : (token.metadata[META.npc] === true || hasClashCard(token)) ? npcSnapshot(token) : undefined;
         if (!lss && !snapshot) continue;
         // The name is shown to everyone, also on the GM's tokens.
         const name = snapshot?.name || live.roster.find(c => c.characterId === id)?.name;
@@ -212,3 +212,6 @@ export async function addAllToClash() {
     });
     return tokens.length;
 }
+
+/** A card saved in Clash for this token: it has a unit name and max HP. */
+const hasClashCard = (token: Item) => CLASH.name in token.metadata && CLASH.hpMax in token.metadata;
