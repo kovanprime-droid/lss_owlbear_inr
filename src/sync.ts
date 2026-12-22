@@ -57,6 +57,15 @@ async function syncOnce(live: LiveState, settings: Settings) {
         const patch = clashPatch(token, snapshot);
         if (Object.keys(patch).length) patches[token.id] = patch;
     }
+    // A token fresh from the asset list has no Clash values yet (Clash fills them only when its card
+    // is opened). If its name matches a library creature, give it that card right away.
+    const library = readLibrary();
+    if (library.length) for (const token of tokens) {
+        if (token.type !== 'IMAGE' || CLASH.name in token.metadata || CLASH.hpMax in token.metadata) continue;
+        if (bind[token.id] || (typeof token.metadata[META.characterId] === 'string' && token.metadata[META.characterId])) continue;
+        const creature = findCreature(token.name, library);
+        if (creature) patches[token.id] = creatureMetadata(token, creature, false);
+    }
     const touched = [...new Set([...Object.keys(bind), ...Object.keys(patches)])];
     if (touched.length) {
         await OBR.scene.items.updateItems(touched, drafts => {
@@ -69,7 +78,8 @@ async function syncOnce(live: LiveState, settings: Settings) {
 
     // 3. Badges (AC and conditions), drawn as labels attached to the token.
     const want: { owner: Item; role: Badge['role']; text: string; visible: boolean }[] = [];
-    for (const token of tokens) {
+    for (const seen of tokens) {
+        const token = patches[seen.id] ? { ...seen, metadata: { ...seen.metadata, ...patches[seen.id] } } : seen;
         const id = bind[token.id] ?? token.metadata[META.characterId];
         const lss = typeof id === 'string' && !!id && known.has(id);
         // NPCs (a library card or any card saved in Clash): name and stats come from their Clash values.
