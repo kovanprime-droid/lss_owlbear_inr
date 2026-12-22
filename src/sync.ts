@@ -34,6 +34,9 @@ async function syncOnce(live: LiveState, settings: Settings) {
     const tokens = items.filter(i => i.layer === 'CHARACTER' || i.layer === 'MOUNT');
     const badges = items.filter(i => badgeOf(i));
     const known = new Set(live.roster.map(c => c.characterId));
+    // Tokens the GM owns are NPCs: only tokens handed to a player show their info to everyone.
+    const gmIds = new Set([await OBR.player.getId(), ...(await OBR.party.getPlayers()).filter(p => p.role === 'GM').map(p => p.id)]);
+    const gmOnly = (token: Item) => token.metadata[META.gmOnly] === true || gmIds.has(token.createdUserId);
 
     // 1. Auto-bind by name. An empty string means the GM unbound the token by hand: leave it.
     const bind: Record<string, string> = {};
@@ -71,7 +74,7 @@ async function syncOnce(live: LiveState, settings: Settings) {
         const texts = badgeTexts(live.snapshots[id], settings);
         const text = [texts.ac, texts.status].filter(Boolean).join('\n');
         // A hidden item is drawn for the GM only. A hidden token hides its attachments anyway.
-        if (text) want.push({ owner: token, role: 'att', text, visible: token.metadata[META.gmOnly] !== true });
+        if (text) want.push({ owner: token, role: 'att', text, visible: !gmOnly(token) });
     }
     const existing = new Map(badges.map(b => [`${badgeOf(b)!.owner}:${badgeOf(b)!.role}`, b as Text]));
     const keep = new Set<string>();

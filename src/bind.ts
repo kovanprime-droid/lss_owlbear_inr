@@ -24,7 +24,7 @@ OBR.onReady(async () => {
         box.type = 'checkbox';
         box.checked = token.metadata[META.gmOnly] === true;
         box.addEventListener('change', () => void setGmOnly([token.id], box.checked));
-        npc.append(box, ' НПС: подпись видна только мне');
+        npc.append(box, ' Скрыть подпись от игроков');
         list.append(npc);
         for (const character of live.roster) {
             const button = document.createElement('button');

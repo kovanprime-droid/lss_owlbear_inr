@@ -78,6 +78,7 @@ OBR.onReady(async () => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     OBR.scene.items.onChange(() => { clearTimeout(timer); timer = setTimeout(sync, 400); });
     OBR.scene.onReadyChange(ready => { if (ready) sync(); });
+    OBR.party.onChange(() => sync());
 
     await OBR.contextMenu.create({
         id: `${EXT}/bind`,
