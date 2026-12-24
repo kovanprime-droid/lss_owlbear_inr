@@ -105,7 +105,7 @@ async function syncOnce(live: LiveState, settings: Settings) {
         const below = w.role === 'att' && want.some(o => o.owner === w.owner && o.role === 'name');
         if (found && found.attachedTo === w.owner.id && (found.metadata[META.badge] as Badge & { below?: boolean }).below === below) {
             keep.add(found.id);
-            if (found.text.plainText !== w.text || found.visible !== w.visible) toUpdate.push({ id: found.id, text: w.text, visible: w.visible });
+            if (found.text.plainText !== w.text || found.visible !== w.visible || !found.disableAttachmentBehavior?.includes('VISIBLE')) toUpdate.push({ id: found.id, text: w.text, visible: w.visible });
             continue;
         }
         toAdd.push(await buildBadge(w.owner, w.role, w.text, w.visible, below));
@@ -118,6 +118,7 @@ async function syncOnce(live: LiveState, settings: Settings) {
             for (const d of drafts) {
                 const { text, visible } = byId.get(d.id)!;
                 d.visible = visible;
+                d.disableAttachmentBehavior = ['ROTATION', 'COPY', 'VISIBLE'];
                 d.text.plainText = text;
                 d.text.type = 'PLAIN';
                 if (typeof d.text.height === 'number') d.text.height = textHeight(text, d.text.style.fontSize);
@@ -161,7 +162,9 @@ async function buildBadge(owner: Item, role: Badge['role'], text: string, visibl
         .layer('ATTACHMENT')
         .locked(true)
         .disableHit(true)
-        .disableAttachmentBehavior(['ROTATION', 'COPY'])
+        // VISIBLE: Owlbear would show every badge for a moment when the token is revealed,
+        // before this sync hides the GM-only ones again. Visibility is set here only.
+        .disableAttachmentBehavior(['ROTATION', 'COPY', 'VISIBLE'])
         .visible(visible)
         .metadata({ [META.badge]: { role, owner: owner.id, below } })
         .build();
