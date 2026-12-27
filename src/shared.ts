@@ -54,3 +54,15 @@ export function onChannel(handler: (message: ChannelMessage) => void) {
     return () => channel().removeEventListener('message', listener);
 }
 
+
+// A short glow after each button click, in every panel.
+if (typeof document !== 'undefined') {
+    document.addEventListener('click', event => {
+        const button = (event.target as Element | null)?.closest?.('button');
+        if (!button || button.disabled) return;
+        button.classList.remove('clicked');
+        void button.offsetWidth; // restart the animation on repeated clicks
+        button.classList.add('clicked');
+        button.addEventListener('animationend', () => button.classList.remove('clicked'), { once: true });
+    });
+}

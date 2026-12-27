@@ -1,3 +1,4 @@
+import './shared';
 import { CLASH } from './keys';
 import OBR, { buildText, isImage, type Image, type Item } from '@owlbear-rodeo/sdk';
 import { META } from './keys';

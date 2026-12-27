@@ -1,3 +1,4 @@
+import './shared';
 import OBR from '@owlbear-rodeo/sdk';
 import { applyCreature, readLibrary } from './library';
 import { normalizeName } from './keys';

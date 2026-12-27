@@ -7,6 +7,16 @@ button { font: inherit; border: 0; border-radius: 6px; padding: 6px 10px; backgr
 button.secondary { background: #444; }
 button.active { outline: 2px solid #ffd43b; }
 button:disabled { opacity: .5; cursor: default; }
+/* Живые кнопки: подсветка и подъём при наведении, нажатие при клике. */
+button { transition: transform .12s ease, filter .15s ease, box-shadow .15s ease, background-color .15s ease; }
+button:not(:disabled):hover { filter: brightness(1.18); transform: translateY(-1px); box-shadow: 0 3px 10px #0007; }
+button:not(:disabled):active { transform: translateY(0) scale(.95); filter: brightness(.9); box-shadow: 0 1px 2px #0007; transition-duration: .05s; }
+button:focus-visible { outline: 2px solid #91a7ff; outline-offset: 2px; }
+button.clicked { animation: lss-click .35s ease-out; }
+@keyframes lss-click { 0% { box-shadow: 0 0 0 0 #91a7ffaa; } 100% { box-shadow: 0 0 0 8px #91a7ff00; } }
+summary { cursor: pointer; transition: color .15s ease; }
+summary:hover { color: #91a7ff; }
+@media (prefers-reduced-motion: reduce) { button, button.clicked { transition: none; animation: none; } }
 input, label { font: inherit; }
 input[type=text] { width: 100%; box-sizing: border-box; padding: 6px; border-radius: 6px; border: 1px solid #555; background: #1b1b1b; color: #eee; }
 .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
