@@ -6,13 +6,28 @@
 const SECRET = 'замените-на-свой-секрет';
 const SHEET = 'Журнал';
 const PURSES = 'Кошельки';
-const HEAD = ['Дата', 'Комната', 'Персонаж', 'пм', 'зм', 'эм', 'см', 'мм', 'Итог, зм', 'Примечание', 'id персонажа'];
+const HEAD = ['Дата', 'Время', 'Комната', 'Персонаж', 'пм', 'зм', 'эм', 'см', 'мм', 'Итог, зм', 'Примечание', 'id персонажа'];
 
 function sheet_(name, head) {
   const book = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = book.getSheetByName(name) || book.insertSheet(name);
   if (sheet.getLastRow() === 0) { sheet.appendRow(head); sheet.setFrozenRows(1); }
+  if (name === SHEET) layout_(sheet);
   return sheet;
+}
+
+/** Дата и время в разных колонках, служебный id персонажа скрыт. Старый журнал переделывается сам. */
+function layout_(sheet) {
+  if (sheet.getRange(1, 2).getValue() !== 'Время') {
+    sheet.insertColumnAfter(1);
+    const n = sheet.getLastRow();
+    if (n > 1) sheet.getRange(2, 2, n - 1, 1).setValues(sheet.getRange(2, 1, n - 1, 1).getValues());
+    sheet.getRange(1, 1, 1, HEAD.length).setValues([HEAD]);
+  }
+  const n = Math.max(sheet.getMaxRows() - 1, 1);
+  sheet.getRange(2, 1, n, 1).setNumberFormat('dd.MM.yyyy');
+  sheet.getRange(2, 2, n, 1).setNumberFormat('HH:mm');
+  sheet.hideColumns(HEAD.length);
 }
 const json_ = value => ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
 
@@ -25,12 +40,13 @@ function doPost(e) {
   try {
     const rows = body.rows || [];
     const log = sheet_(SHEET, HEAD);
-    const values = rows.map(r => [new Date(r.at), r.room, r.name, r.pp, r.gp, r.ep, r.sp, r.cp, r.total, r.note, r.characterId || '']);
+    const values = rows.map(r => [new Date(r.at), new Date(r.at), r.room, r.name, r.pp, r.gp, r.ep, r.sp, r.cp, r.total, r.note, r.characterId || '']);
     if (values.length) {
       const start = log.getLastRow() + 1;
       log.getRange(start, 1, values.length, HEAD.length).setValues(values);
-      // Дата вместе со временем, в часовом поясе таблицы (Файл → Настройки).
-      log.getRange(start, 1, values.length, 1).setNumberFormat('dd.MM.yyyy HH:mm');
+      // Часовой пояс берётся из настроек таблицы (Файл → Настройки).
+      log.getRange(start, 1, values.length, 1).setNumberFormat('dd.MM.yyyy');
+      log.getRange(start, 2, values.length, 1).setNumberFormat('HH:mm');
     }
     if (body.purses) {
       const purses = sheet_(PURSES, ['Комната', 'Кошельки (JSON)']);
@@ -48,8 +64,8 @@ function doGet(e) {
   if (!e.parameter || e.parameter.key !== SECRET) return json_({ error: 'forbidden' });
   const room = e.parameter.room;
   const log = sheet_(SHEET, HEAD).getDataRange().getValues().slice(1)
-    .filter(r => !room || r[1] === room)
-    .map(r => ({ at: new Date(r[0]).getTime(), room: r[1], name: r[2], pp: r[3], gp: r[4], ep: r[5], sp: r[6], cp: r[7], total: r[8], note: r[9], characterId: r[10] }));
+    .filter(r => !room || r[2] === room)
+    .map(r => ({ at: new Date(r[0]).getTime(), room: r[2], name: r[3], pp: r[4], gp: r[5], ep: r[6], sp: r[7], cp: r[8], total: r[9], note: r[10], characterId: r[11] }));
   const row = sheet_(PURSES, ['Комната', 'Кошельки (JSON)']).getDataRange().getValues().find(r => r[0] === room);
   return json_({ rows: log.slice(-2000), purses: row ? JSON.parse(row[1] || '{}') : {} });
 }
