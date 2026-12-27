@@ -75,6 +75,13 @@ export function trackCoins(room: string, characterId: string, name: string, snap
 }
 
 // --- Google Sheet: entries are queued here and sent to the GM's Apps Script web app. ---
+/** The table or group name written to the sheet; each Owlbear room keeps its own. */
+const TABLE = (room: string) => `lss-obr:table:${room}`;
+export const tableName = (room: string, fallback: string) => localStorage.getItem(TABLE(room)) || fallback;
+export function setTableName(room: string, name: string) {
+    if (name) localStorage.setItem(TABLE(room), name); else localStorage.removeItem(TABLE(room));
+}
+
 const QUEUE = (room: string) => `lss-obr:coinqueue:${room}`;
 
 function readQueue(room: string): CoinEntry[] {

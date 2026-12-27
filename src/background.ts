@@ -5,7 +5,7 @@ import {
     type LiveState, type RosterEntry, type Snapshot,
 } from './shared';
 import { initiativeRoll } from './match';
-import { flushQueue, pullSheet, trackCoins } from './coins';
+import { flushQueue, pullSheet, tableName, trackCoins } from './coins';
 import { setShowName, setInitiative, scheduleSync, setBinding } from './sync';
 
 /**
@@ -63,7 +63,7 @@ OBR.onReady(async () => {
                         const name = state.snapshot.name || live.roster.find(c => c.characterId === state.characterId)?.name || '?';
                         trackCoins(obrRoomId, state.characterId, name, state.snapshot, seen.has(state.characterId));
                         seen.add(state.characterId);
-                        void flushQueue(obrRoomId, readSettings().sheetUrl ?? '', readSettings().roomName);
+                        void flushQueue(obrRoomId, readSettings().sheetUrl ?? '', tableName(obrRoomId, readSettings().roomName));
                     }
                 } else if (event === 'roll') {
                     handleRoll(data);
@@ -153,11 +153,11 @@ OBR.onReady(async () => {
 
     // Before the stream starts, take the purses saved by another computer, so no change is missed.
     const sheet = readSettings();
-    if (sheet.sheetUrl) await pullSheet(obrRoomId, sheet.sheetUrl, sheet.roomName).catch(error => {
+    if (sheet.sheetUrl) await pullSheet(obrRoomId, sheet.sheetUrl, tableName(obrRoomId, sheet.roomName)).catch(error => {
         localStorage.setItem('lss-obr:sheetError', error instanceof Error ? error.message : String(error));
     });
     // Retry what didn't reach the sheet (offline, wrong address) every minute.
-    setInterval(() => void flushQueue(obrRoomId, readSettings().sheetUrl ?? '', readSettings().roomName), 60_000);
+    setInterval(() => void flushQueue(obrRoomId, readSettings().sheetUrl ?? '', tableName(obrRoomId, readSettings().roomName)), 60_000);
     start();
 });
 
