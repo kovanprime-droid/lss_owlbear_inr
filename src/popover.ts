@@ -1,7 +1,7 @@
 import OBR, { type Item } from '@owlbear-rodeo/sdk';
 import { connectRoom } from './oauth';
 import { addAllToClash } from './sync';
-import { clearCoinLog, formatCoins, readCoinLog, type CoinEntry } from './coins';
+import { clearCoinLog, flushQueue, formatCoins, queue, queuedCount, readCoinLog, type CoinEntry } from './coins';
 import { parseLibrary, readLibrary, writeLibrary } from './library';
 import {
     META, channel, onChannel, readLive, readSettings, redirectUri, roomStore, storeKey, writeSettings,
@@ -97,6 +97,9 @@ OBR.onReady(async () => {
           </ul>
 
           <h2>Деньги (видно только тебе)</h2>
+          <label class="row">Google Таблица (адрес скрипта) <input id="sheetUrl" type="text" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(settings.sheetUrl ?? '')}"></label>
+          ${settings.sheetUrl ? `<p class="muted">Ждут отправки в таблицу: ${queuedCount(obrRoomId)}. <button id="sheetAll" class="secondary">Отправить весь журнал</button></p>` : ''}
+          ${localStorage.getItem('lss-obr:sheetError') ? `<div class="error">Таблица недоступна: ${esc(localStorage.getItem('lss-obr:sheetError'))}</div>` : ''}
           <details ${coinsOpen ? 'open' : ''} id="coinDetails"><summary>Журнал доходов и трат (${coinLog.length})</summary>
             <select id="coinWho"><option value="">Все</option>${live.roster.map(c => `<option value="${esc(c.characterId)}" ${coinWho === c.characterId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
             <ul class="coinlog">${coinLog.filter(e => !coinWho || e.characterId === coinWho).slice(-100).reverse().map(e =>
@@ -164,6 +167,17 @@ OBR.onReady(async () => {
             } catch (e) {
                 await OBR.notification.show('Файл не прочитан: ' + (e instanceof Error ? e.message : String(e)), 'ERROR');
             }
+            render();
+        });
+        document.getElementById('sheetUrl')?.addEventListener('change', e => {
+            writeSettings({ ...readSettings(), sheetUrl: (e.target as HTMLInputElement).value.trim() });
+            render();
+        });
+        document.getElementById('sheetAll')?.addEventListener('click', async () => {
+            queue(obrRoomId, readCoinLog(obrRoomId));
+            const s = readSettings();
+            await flushQueue(obrRoomId, s.sheetUrl ?? '', s.roomName);
+            await OBR.notification.show('Журнал отправлен в таблицу', 'SUCCESS');
             render();
         });
         document.getElementById('coinDetails')?.addEventListener('toggle', e => { coinsOpen = (e.target as HTMLDetailsElement).open; });

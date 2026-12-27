@@ -64,6 +64,50 @@ export function trackCoins(room: string, characterId: string, name: string, snap
     const change = diffCoins(before, coins);
     if (!change) return;
     const log = readCoinLog(room);
-    log.push({ at: Date.now(), characterId, name, ...change, ...(live ? {} : { offline: true }) });
+    const entry: CoinEntry = { at: Date.now(), characterId, name, ...change, ...(live ? {} : { offline: true }) };
+    log.push(entry);
     localStorage.setItem(LOG(room), JSON.stringify(log.slice(-LIMIT)));
+    queue(room, [entry]);
 }
+
+// --- Google Sheet: entries are queued here and sent to the GM's Apps Script web app. ---
+const QUEUE = (room: string) => `lss-obr:coinqueue:${room}`;
+
+function readQueue(room: string): CoinEntry[] {
+    try { return JSON.parse(localStorage.getItem(QUEUE(room)) ?? '[]'); } catch { return []; }
+}
+
+export function queue(room: string, entries: CoinEntry[]) {
+    localStorage.setItem(QUEUE(room), JSON.stringify([...readQueue(room), ...entries].slice(-LIMIT)));
+}
+
+/** One spreadsheet row per entry. */
+export function sheetRow(e: CoinEntry, roomName: string) {
+    return {
+        at: new Date(e.at).toISOString(), room: roomName, name: e.name,
+        pp: e.delta.pp ?? '', gp: e.delta.gp ?? '', ep: e.delta.ep ?? '', sp: e.delta.sp ?? '', cp: e.delta.cp ?? '',
+        total: e.total ?? '', note: e.offline ? 'пока комната была закрыта' : '',
+    };
+}
+
+let sending = false;
+/** Sends what is queued. The web app answers without CORS, so a delivered request counts as saved. */
+export async function flushQueue(room: string, url: string, roomName: string) {
+    if (sending || !url) return;
+    const pending = readQueue(room);
+    if (!pending.length) return;
+    sending = true;
+    try {
+        await fetch(url, {
+            method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ rows: pending.map(e => sheetRow(e, roomName)) }),
+        });
+        const rest = readQueue(room).slice(pending.length);
+        localStorage.setItem(QUEUE(room), JSON.stringify(rest));
+        localStorage.removeItem('lss-obr:sheetError');
+    } catch (error) {
+        localStorage.setItem('lss-obr:sheetError', error instanceof Error ? error.message : String(error));
+    } finally { sending = false; }
+}
+
+export const queuedCount = (room: string) => readQueue(room).length;

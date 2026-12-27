@@ -5,7 +5,7 @@ import {
     type LiveState, type RosterEntry, type Snapshot,
 } from './shared';
 import { initiativeRoll } from './match';
-import { trackCoins } from './coins';
+import { flushQueue, trackCoins } from './coins';
 import { setShowName, setInitiative, scheduleSync, setBinding } from './sync';
 
 /**
@@ -63,6 +63,7 @@ OBR.onReady(async () => {
                         const name = state.snapshot.name || live.roster.find(c => c.characterId === state.characterId)?.name || '?';
                         trackCoins(obrRoomId, state.characterId, name, state.snapshot, seen.has(state.characterId));
                         seen.add(state.characterId);
+                        void flushQueue(obrRoomId, readSettings().sheetUrl ?? '', readSettings().roomName);
                     }
                 } else if (event === 'roll') {
                     handleRoll(data);
@@ -150,6 +151,8 @@ OBR.onReady(async () => {
         embed: { url: new URL('lib.html', new URL(import.meta.env.BASE_URL, location.origin)).href, height: 320 },
     });
 
+    // Retry what didn't reach the sheet (offline, wrong address) every minute.
+    setInterval(() => void flushQueue(obrRoomId, readSettings().sheetUrl ?? '', readSettings().roomName), 60_000);
     start();
 });
 
