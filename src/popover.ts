@@ -1,7 +1,7 @@
 import OBR, { type Item } from '@owlbear-rodeo/sdk';
 import { connectRoom } from './oauth';
 import { addAllToClash } from './sync';
-import { clearCoinLog, formatCoins, readCoinLog, readCoins, type CoinEntry } from './coins';
+import { clearCoinLog, formatCoins, readCoinLog, type CoinEntry } from './coins';
 import { parseLibrary, readLibrary, writeLibrary } from './library';
 import {
     META, channel, onChannel, readLive, readSettings, redirectUri, roomStore, storeKey, writeSettings,
@@ -97,12 +97,6 @@ OBR.onReady(async () => {
           </ul>
 
           <h2>Деньги (видно только тебе)</h2>
-          <ul class="chars">
-            ${live.roster.map(c => {
-                const coins = readCoins(live.snapshots[c.characterId]);
-                return `<li><div class="name">${esc(c.name)}</div><div>${coins ? esc(formatCoins(coins)) + (coins.total !== undefined ? ` · всего ${esc(coins.total)} зм` : '') : 'нет данных'}</div></li>`;
-            }).join('')}
-          </ul>
           <details ${coinsOpen ? 'open' : ''} id="coinDetails"><summary>Журнал доходов и трат (${coinLog.length})</summary>
             <select id="coinWho"><option value="">Все</option>${live.roster.map(c => `<option value="${esc(c.characterId)}" ${coinWho === c.characterId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
             <ul class="coinlog">${coinLog.filter(e => !coinWho || e.characterId === coinWho).slice(-100).reverse().map(e =>
