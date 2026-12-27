@@ -25,3 +25,8 @@ input[type=text] { width: 100%; box-sizing: border-box; padding: 6px; border-rad
 .roster { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; margin-top: 6px; }
 .roster button { text-align: left; }
 body.embed input[type=search] { width: 100%; box-sizing: border-box; }
+
+.coinlog { list-style: none; padding: 0; margin: 6px 0; max-height: 220px; overflow-y: auto; font-size: 12px; }
+.coinlog li { padding: 2px 0; border-bottom: 1px solid #ffffff14; }
+.coinlog li.spend b { color: #ff9a9a; }
+.coinlog li.gain b { color: #9affb0; }

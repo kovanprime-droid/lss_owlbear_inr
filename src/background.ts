@@ -5,6 +5,7 @@ import {
     type LiveState, type RosterEntry, type Snapshot,
 } from './shared';
 import { initiativeRoll } from './match';
+import { trackCoins } from './coins';
 import { setShowName, setInitiative, scheduleSync, setBinding } from './sync';
 
 /**
@@ -18,6 +19,7 @@ OBR.onReady(async () => {
     const obrRoomId = OBR.room.id;
     const key = storeKey(obrRoomId);
 
+    const seen = new Set<string>();
     let live: LiveState = { ...readLive(obrRoomId), stream: 'idle', error: undefined };
     let settings = readSettings();
     const publish = () => { live.updatedAt = Date.now(); writeLive(obrRoomId, live); };
@@ -55,6 +57,12 @@ OBR.onReady(async () => {
                     // Keep the last known snapshot while LSS has none yet, so badges don't blink.
                     if (state.snapshot || !(state.characterId in live.snapshots)) {
                         live.snapshots[state.characterId] = state.snapshot ?? null;
+                    }
+                    if (state.snapshot) {
+                        // The first snapshot after connecting may carry changes made while the room was closed.
+                        const name = state.snapshot.name || live.roster.find(c => c.characterId === state.characterId)?.name || '?';
+                        trackCoins(obrRoomId, state.characterId, name, state.snapshot, seen.has(state.characterId));
+                        seen.add(state.characterId);
                     }
                 } else if (event === 'roll') {
                     handleRoll(data);

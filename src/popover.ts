@@ -1,6 +1,7 @@
 import OBR, { type Item } from '@owlbear-rodeo/sdk';
 import { connectRoom } from './oauth';
 import { addAllToClash } from './sync';
+import { clearCoinLog, formatCoins, readCoinLog, readCoins, type CoinEntry } from './coins';
 import { parseLibrary, readLibrary, writeLibrary } from './library';
 import {
     META, channel, onChannel, readLive, readSettings, redirectUri, roomStore, storeKey, writeSettings,
@@ -52,7 +53,11 @@ OBR.onReady(async () => {
         badgeCount = ready ? (await OBR.scene.items.getItems(i => META.badge in i.metadata)).length : 0;
     }
 
+    let coinsOpen = false, coinWho = '', clearArmed = false;
+    let coinLog: CoinEntry[] = [];
+    const coinTime = (e: CoinEntry) => new Date(e.at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     function render() {
+        coinLog = readCoinLog(obrRoomId);
         const settings = readSettings();
         const live = readLive(obrRoomId);
         const binding = roomStore().binding(key);
@@ -90,6 +95,20 @@ OBR.onReady(async () => {
                   <div class="bound">${names.length ? 'Жетон: ' + esc(names.join(', ')) : 'Жетон не привязан. ПКМ по жетону → «Персонаж LSS».'}</div></li>`;
             }).join('') || '<li class="muted">Пока никто не вошёл в комнату.</li>'}
           </ul>
+
+          <h2>Деньги (видно только тебе)</h2>
+          <ul class="chars">
+            ${live.roster.map(c => {
+                const coins = readCoins(live.snapshots[c.characterId]);
+                return `<li><div class="name">${esc(c.name)}</div><div>${coins ? esc(formatCoins(coins)) + (coins.total !== undefined ? ` · всего ${esc(coins.total)} зм` : '') : 'нет данных'}</div></li>`;
+            }).join('')}
+          </ul>
+          <details ${coinsOpen ? 'open' : ''} id="coinDetails"><summary>Журнал доходов и трат (${coinLog.length})</summary>
+            <select id="coinWho"><option value="">Все</option>${live.roster.map(c => `<option value="${esc(c.characterId)}" ${coinWho === c.characterId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+            <ul class="coinlog">${coinLog.filter(e => !coinWho || e.characterId === coinWho).slice(-100).reverse().map(e =>
+                `<li class="${(e.total ?? 0) < 0 ? 'spend' : 'gain'}"><span class="muted">${esc(coinTime(e))}</span> <b>${esc(e.name)}</b>: ${esc(formatCoins(e.delta, true) || '')}${e.total ? ` (${e.total > 0 ? '+' : ''}${esc(e.total)} зм)` : ''}${e.offline ? ' <span class="muted">· пока комната была закрыта</span>' : ''}</li>`).join('') || '<li class="muted">Пока пусто. Записи появятся, когда игроки изменят монеты в листах.</li>'}</ul>
+            <div class="row"><button id="coinCopy" class="secondary">Скопировать журнал</button><button id="coinClear" class="secondary">${clearArmed ? 'Точно очистить?' : 'Очистить'}</button></div>
+          </details>
 
           <h2>Clash</h2>
           <div class="row"><button id="addAllClash">Add all to Clash</button></div>
@@ -152,6 +171,17 @@ OBR.onReady(async () => {
                 await OBR.notification.show('Файл не прочитан: ' + (e instanceof Error ? e.message : String(e)), 'ERROR');
             }
             render();
+        });
+        document.getElementById('coinDetails')?.addEventListener('toggle', e => { coinsOpen = (e.target as HTMLDetailsElement).open; });
+        document.getElementById('coinWho')?.addEventListener('change', e => { coinWho = (e.target as HTMLSelectElement).value; render(); });
+        document.getElementById('coinCopy')?.addEventListener('click', async () => {
+            const text = coinLog.map(e => `${coinTime(e)}\t${e.name}\t${formatCoins(e.delta, true)}\t${e.total ?? ''}${e.offline ? '\tпока комната была закрыта' : ''}`).join('\n');
+            const ok = await navigator.clipboard.writeText(text).then(() => true, () => false);
+            await OBR.notification.show(ok ? 'Журнал скопирован (можно вставить в таблицу)' : 'Браузер не дал скопировать', ok ? 'SUCCESS' : 'WARNING');
+        });
+        document.getElementById('coinClear')?.addEventListener('click', () => {
+            if (!clearArmed) { clearArmed = true; render(); setTimeout(() => { clearArmed = false; render(); }, 4000); return; }
+            clearArmed = false; clearCoinLog(obrRoomId); render();
         });
         document.getElementById('disconnect')?.addEventListener('click', () => {
             localStorage.removeItem(key);

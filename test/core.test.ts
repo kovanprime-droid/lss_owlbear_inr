@@ -73,3 +73,12 @@ describe('initiativeRoll', () => {
         expect(initiativeRoll({ characterId: 'c', roll: { record: { notation: '1d20+5', total: 12 }, display: { title: 'Атака' } } })).toBeUndefined();
     });
 });
+
+import { diffCoins, formatCoins } from '../src/coins';
+describe('coins', () => {
+    it('reports spending and income by coin kind', () => {
+        expect(diffCoins({ gp: 25, sp: 3, total: 25.3 }, { gp: 10, sp: 8, total: 10.8 })).toEqual({ delta: { gp: -15, sp: 5 }, total: -14.5 });
+        expect(diffCoins({ gp: 5 }, { gp: 5 })).toBeUndefined();
+        expect(formatCoins({ sp: 5, gp: -15 }, true)).toBe('-15 зм, +5 см');
+    });
+});
