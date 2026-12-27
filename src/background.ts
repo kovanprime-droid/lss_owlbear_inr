@@ -5,7 +5,7 @@ import {
     type LiveState, type RosterEntry, type Snapshot,
 } from './shared';
 import { initiativeRoll } from './match';
-import { flushQueue, trackCoins } from './coins';
+import { flushQueue, pullSheet, trackCoins } from './coins';
 import { setShowName, setInitiative, scheduleSync, setBinding } from './sync';
 
 /**
@@ -151,6 +151,11 @@ OBR.onReady(async () => {
         embed: { url: new URL('lib.html', new URL(import.meta.env.BASE_URL, location.origin)).href, height: 320 },
     });
 
+    // Before the stream starts, take the purses saved by another computer, so no change is missed.
+    const sheet = readSettings();
+    if (sheet.sheetUrl) await pullSheet(obrRoomId, sheet.sheetUrl, sheet.roomName).catch(error => {
+        localStorage.setItem('lss-obr:sheetError', error instanceof Error ? error.message : String(error));
+    });
     // Retry what didn't reach the sheet (offline, wrong address) every minute.
     setInterval(() => void flushQueue(obrRoomId, readSettings().sheetUrl ?? '', readSettings().roomName), 60_000);
     start();

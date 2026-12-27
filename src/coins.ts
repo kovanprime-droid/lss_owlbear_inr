@@ -45,6 +45,10 @@ const LOG = (room: string) => `lss-obr:coinlog:${room}`;
 const LAST = (room: string) => `lss-obr:coinlast:${room}`;
 const LIMIT = 2000;
 
+function readLast(room: string): Record<string, Coins> {
+    try { return JSON.parse(localStorage.getItem(LAST(room)) ?? '{}'); } catch { return {}; }
+}
+
 export function readCoinLog(room: string): CoinEntry[] {
     try { return JSON.parse(localStorage.getItem(LOG(room)) ?? '[]'); } catch { return []; }
 }
@@ -86,7 +90,7 @@ export function sheetRow(e: CoinEntry, roomName: string) {
     return {
         at: new Date(e.at).toISOString(), room: roomName, name: e.name,
         pp: e.delta.pp ?? '', gp: e.delta.gp ?? '', ep: e.delta.ep ?? '', sp: e.delta.sp ?? '', cp: e.delta.cp ?? '',
-        total: e.total ?? '', note: e.offline ? 'пока комната была закрыта' : '',
+        total: e.total ?? '', note: e.offline ? 'пока комната была закрыта' : '', characterId: e.characterId,
     };
 }
 
@@ -100,7 +104,7 @@ export async function flushQueue(room: string, url: string, roomName: string) {
     try {
         await fetch(url, {
             method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ rows: pending.map(e => sheetRow(e, roomName)) }),
+            body: JSON.stringify({ room: roomName, rows: pending.map(e => sheetRow(e, roomName)), purses: readLast(room) }),
         });
         const rest = readQueue(room).slice(pending.length);
         localStorage.setItem(QUEUE(room), JSON.stringify(rest));
@@ -111,3 +115,34 @@ export async function flushQueue(room: string, url: string, roomName: string) {
 }
 
 export const queuedCount = (room: string) => readQueue(room).length;
+
+const cell = (v: unknown) => (v === '' || v === null || v === undefined ? undefined : Number(v));
+
+/**
+ * Reads the journal and the last purses back from the sheet, so that any computer continues where
+ * another stopped. The sheet replaces the local journal; purses fill in what this browser lacks.
+ */
+export async function pullSheet(room: string, url: string, roomName: string) {
+    const address = new URL(url);
+    address.searchParams.set('room', roomName);
+    const data = await (await fetch(address, { redirect: 'follow' })).json() as {
+        error?: string; rows?: Record<string, unknown>[]; purses?: Record<string, Coins>;
+    };
+    if (data.error) throw new Error(data.error === 'forbidden' ? 'неверный секрет в адресе' : data.error);
+    const log: CoinEntry[] = (data.rows ?? []).map(r => {
+        const delta: Coins = {};
+        for (const k of ['pp', 'gp', 'ep', 'sp', 'cp']) { const v = cell(r[k]); if (v) delta[k] = v; }
+        const total = cell(r.total);
+        return {
+            at: Number(r.at), characterId: String(r.characterId ?? ''), name: String(r.name ?? ''), delta,
+            ...(total ? { total } : {}), ...(r.note ? { offline: true } : {}),
+        };
+    });
+    // Entries still waiting to be sent are not in the sheet yet: keep them on top.
+    const pending = readQueue(room);
+    localStorage.setItem(LOG(room), JSON.stringify([...log, ...pending].slice(-LIMIT)));
+    const last = readLast(room);
+    for (const [id, coins] of Object.entries(data.purses ?? {})) last[id] ??= coins;
+    localStorage.setItem(LAST(room), JSON.stringify(last));
+    return log.length;
+}

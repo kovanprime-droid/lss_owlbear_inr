@@ -1,7 +1,7 @@
 import OBR, { type Item } from '@owlbear-rodeo/sdk';
 import { connectRoom } from './oauth';
 import { addAllToClash } from './sync';
-import { clearCoinLog, flushQueue, formatCoins, queue, queuedCount, readCoinLog, type CoinEntry } from './coins';
+import { clearCoinLog, pullSheet, formatCoins, queuedCount, readCoinLog, type CoinEntry } from './coins';
 import { parseLibrary, readLibrary, writeLibrary } from './library';
 import {
     META, channel, onChannel, readLive, readSettings, redirectUri, roomStore, storeKey, writeSettings,
@@ -98,7 +98,7 @@ OBR.onReady(async () => {
 
           <h2>Деньги (видно только тебе)</h2>
           <label class="row">Google Таблица (адрес скрипта) <input id="sheetUrl" type="text" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(settings.sheetUrl ?? '')}"></label>
-          ${settings.sheetUrl ? `<p class="muted">Ждут отправки в таблицу: ${queuedCount(obrRoomId)}. <button id="sheetAll" class="secondary">Отправить весь журнал</button></p>` : ''}
+          ${settings.sheetUrl ? `<p class="muted">Ждут отправки в таблицу: ${queuedCount(obrRoomId)}. <button id="sheetPull" class="secondary">Обновить из таблицы</button></p>` : ''}
           ${localStorage.getItem('lss-obr:sheetError') ? `<div class="error">Таблица недоступна: ${esc(localStorage.getItem('lss-obr:sheetError'))}</div>` : ''}
           <details ${coinsOpen ? 'open' : ''} id="coinDetails"><summary>Журнал доходов и трат (${coinLog.length})</summary>
             <select id="coinWho"><option value="">Все</option>${live.roster.map(c => `<option value="${esc(c.characterId)}" ${coinWho === c.characterId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
@@ -171,13 +171,22 @@ OBR.onReady(async () => {
         });
         document.getElementById('sheetUrl')?.addEventListener('change', e => {
             writeSettings({ ...readSettings(), sheetUrl: (e.target as HTMLInputElement).value.trim() });
+            const s = readSettings();
+            if (s.sheetUrl) void pullSheet(obrRoomId, s.sheetUrl, s.roomName).then(
+                () => localStorage.removeItem('lss-obr:sheetError'),
+                err => localStorage.setItem('lss-obr:sheetError', err instanceof Error ? err.message : String(err)),
+            ).finally(render);
             render();
         });
-        document.getElementById('sheetAll')?.addEventListener('click', async () => {
-            queue(obrRoomId, readCoinLog(obrRoomId));
+        document.getElementById('sheetPull')?.addEventListener('click', async () => {
             const s = readSettings();
-            await flushQueue(obrRoomId, s.sheetUrl ?? '', s.roomName);
-            await OBR.notification.show('Журнал отправлен в таблицу', 'SUCCESS');
+            try {
+                const n = await pullSheet(obrRoomId, s.sheetUrl ?? '', s.roomName);
+                localStorage.removeItem('lss-obr:sheetError');
+                await OBR.notification.show(`Из таблицы прочитано записей: ${n}`, 'SUCCESS');
+            } catch (e) {
+                localStorage.setItem('lss-obr:sheetError', e instanceof Error ? e.message : String(e));
+            }
             render();
         });
         document.getElementById('coinDetails')?.addEventListener('toggle', e => { coinsOpen = (e.target as HTMLDetailsElement).open; });
