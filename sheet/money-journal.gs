@@ -26,7 +26,12 @@ function doPost(e) {
     const rows = body.rows || [];
     const log = sheet_(SHEET, HEAD);
     const values = rows.map(r => [new Date(r.at), r.room, r.name, r.pp, r.gp, r.ep, r.sp, r.cp, r.total, r.note, r.characterId || '']);
-    if (values.length) log.getRange(log.getLastRow() + 1, 1, values.length, HEAD.length).setValues(values);
+    if (values.length) {
+      const start = log.getLastRow() + 1;
+      log.getRange(start, 1, values.length, HEAD.length).setValues(values);
+      // Дата вместе со временем, в часовом поясе таблицы (Файл → Настройки).
+      log.getRange(start, 1, values.length, 1).setNumberFormat('dd.MM.yyyy HH:mm');
+    }
     if (body.purses) {
       const purses = sheet_(PURSES, ['Комната', 'Кошельки (JSON)']);
       const data = purses.getDataRange().getValues();
