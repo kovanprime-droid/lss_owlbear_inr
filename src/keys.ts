@@ -11,6 +11,8 @@ export const META = {
     /** `true` when the GM lets players see an NPC's name. */
     showName: `${EXT}/showName`,
 } as const;
+/** Room metadata: token picture → bound character, so a token keeps its sheet on every map. */
+export const BINDINGS = `${EXT}/bindingsByImage`;
 
 /** Clash! (Battle-System) keeps its values on token metadata under this prefix. */
 export const CLASH = {

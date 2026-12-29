@@ -3,8 +3,18 @@ import { badgeTexts } from './badges';
 import { clashPatch, inClash, matchCharacter } from './match';
 import { creatureMetadata, findCreature, npcSnapshot, readLibrary } from './library';
 import { CLASH, META, type LiveState, type Settings } from './shared';
+import { BINDINGS } from './keys';
 
-type Badge = { role: 'att' | 'name'; owner: string };
+type Badge = { role: 'att' | 'name'; owner: string; below?: boolean; sx?: number; sy?: number };
+/** The badge ignores the token's scale (a flipped token would mirror the text), so it is rebuilt when the size changes. */
+const BEHAVIOR: ('ROTATION' | 'COPY' | 'VISIBLE' | 'SCALE')[] = ['ROTATION', 'COPY', 'VISIBLE', 'SCALE'];
+const absScale = (item: Item) => ({ sx: Math.abs(item.scale.x), sy: Math.abs(item.scale.y) });
+const imageUrl = (item: Item) => (item as Item & { image?: { url?: string } }).image?.url;
+
+async function readBindings(): Promise<Record<string, string>> {
+    const value = (await OBR.room.getMetadata())[BINDINGS];
+    return value && typeof value === 'object' ? { ...(value as Record<string, string>) } : {};
+}
 const badgeOf = (item: Item) => item.metadata[META.badge] as Badge | undefined;
 
 let running: Promise<void> | undefined;
@@ -41,9 +51,11 @@ async function syncOnce(live: LiveState, settings: Settings) {
 
     // 1. Auto-bind by name. An empty string means the GM unbound the token by hand: leave it.
     const bind: Record<string, string> = {};
+    const remembered = await readBindings();
     for (const token of tokens) {
         if (META.characterId in token.metadata) continue;
-        const id = matchCharacter(token, live.roster);
+        const url = imageUrl(token);
+        const id = (url && url in remembered ? remembered[url] : undefined) ?? matchCharacter(token, live.roster);
         if (id) bind[token.id] = id;
     }
 
@@ -103,9 +115,11 @@ async function syncOnce(live: LiveState, settings: Settings) {
         const key = `${w.owner.id}:${w.role}`;
         const found = existing.get(key);
         const below = w.role === 'att' && want.some(o => o.owner === w.owner && o.role === 'name');
-        if (found && found.attachedTo === w.owner.id && (found.metadata[META.badge] as Badge & { below?: boolean }).below === below) {
+        const meta = found && (found.metadata[META.badge] as Badge);
+        const size = absScale(w.owner);
+        if (found && meta && found.attachedTo === w.owner.id && meta.below === below && meta.sx === size.sx && meta.sy === size.sy && found.scale.x > 0 && found.scale.y > 0) {
             keep.add(found.id);
-            if (found.text.plainText !== w.text || found.visible !== w.visible || !found.disableAttachmentBehavior?.includes('VISIBLE')) toUpdate.push({ id: found.id, text: w.text, visible: w.visible });
+            if (found.text.plainText !== w.text || found.visible !== w.visible || !found.disableAttachmentBehavior?.includes('SCALE')) toUpdate.push({ id: found.id, text: w.text, visible: w.visible });
             continue;
         }
         toAdd.push(await buildBadge(w.owner, w.role, w.text, w.visible, below));
@@ -118,7 +132,7 @@ async function syncOnce(live: LiveState, settings: Settings) {
             for (const d of drafts) {
                 const { text, visible } = byId.get(d.id)!;
                 d.visible = visible;
-                d.disableAttachmentBehavior = ['ROTATION', 'COPY', 'VISIBLE'];
+                d.disableAttachmentBehavior = BEHAVIOR;
                 d.text.plainText = text;
                 d.text.type = 'PLAIN';
                 if (typeof d.text.height === 'number') d.text.height = textHeight(text, d.text.style.fontSize);
@@ -164,9 +178,10 @@ async function buildBadge(owner: Item, role: Badge['role'], text: string, visibl
         .disableHit(true)
         // VISIBLE: Owlbear would show every badge for a moment when the token is revealed,
         // before this sync hides the GM-only ones again. Visibility is set here only.
-        .disableAttachmentBehavior(['ROTATION', 'COPY', 'VISIBLE'])
+        // SCALE: a token flipped by dragging its side handle must not mirror the text.
+        .disableAttachmentBehavior(BEHAVIOR)
         .visible(visible)
-        .metadata({ [META.badge]: { role, owner: owner.id, below } })
+        .metadata({ [META.badge]: { role, owner: owner.id, below, ...absScale(owner) } })
         .build();
 }
 
@@ -179,9 +194,21 @@ export async function setGmOnly(tokenIds: string[], gmOnly: boolean) {
 
 /** Manual binding from the context menu. `null` unbinds and stops auto-binding for this token. */
 export async function setBinding(tokenIds: string[], characterId: string | null) {
+    const urls: string[] = [];
     await OBR.scene.items.updateItems(tokenIds, drafts => {
-        for (const d of drafts) d.metadata[META.characterId] = characterId ?? '';
+        for (const d of drafts) {
+            d.metadata[META.characterId] = characterId ?? '';
+            const url = imageUrl(d as Item);
+            if (url) urls.push(url);
+        }
     });
+    // Remember the choice for the picture, so the same token dragged onto another map is bound at once.
+    if (!urls.length) return;
+    const remembered = await readBindings();
+    for (const url of urls) {
+        if (characterId) remembered[url] = characterId; else delete remembered[url];
+    }
+    await OBR.room.setMetadata({ [BINDINGS]: remembered });
 }
 
 /** An initiative roll from the sheet: put its total into Clash on every token bound to that character. */
