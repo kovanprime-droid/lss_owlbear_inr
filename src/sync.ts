@@ -69,6 +69,13 @@ async function syncOnce(live: LiveState, settings: Settings) {
         const patch = clashPatch(token, snapshot);
         if (Object.keys(patch).length) patches[token.id] = patch;
     }
+    // A token copied from another map keeps the old token's clash_id, and Clash then lists it
+    // but doesn't draw it. Point the id back at the token itself.
+    for (const token of tokens) {
+        if (token.metadata[CLASH.member] === true && CLASH.id in token.metadata && token.metadata[CLASH.id] !== token.id) {
+            patches[token.id] = { ...(patches[token.id] ?? {}), [CLASH.id]: token.id };
+        }
+    }
     // A token fresh from the asset list has no Clash values yet (Clash fills them only when its card
     // is opened). If its name matches a library creature, give it that card right away.
     const library = readLibrary();
