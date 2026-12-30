@@ -45,11 +45,14 @@ OBR.onReady(async () => {
         const [item] = ids.length ? await OBR.scene.items.getItems([ids[0]]) : [];
         debug = item ? [`id = ${item.id} (${item.layer}, ${item.type})`, ...Object.entries(item.metadata)
             .map(([k, v]) => `${k.replace('com.battle-system.', '')} = ${JSON.stringify(v).slice(0, 60)}`)].join('\n') : '';
-        // Clash stops drawing its list at the first unit that lacks one of these values.
-        const broken = (await OBR.scene.items.getItems(i => i.metadata[CLASH.member] === true))
-            .map(i => ({ i, miss: [CLASH.initiative, CLASH.hp, CLASH.hpMax, CLASH.name].filter(k => i.metadata[k] === undefined || i.metadata[k] === null).map(k => k.split('clash_')[1]) }))
-            .filter(x => x.miss.length || x.i.metadata[CLASH.id] !== x.i.id);
-        if (broken.length) debug += `\n\nClash, проблемные жетоны (${broken.length}):\n` + broken.map(x => `${x.i.name} [${x.i.layer}]: нет ${x.miss.join(', ') || '-'}${x.i.metadata[CLASH.id] !== x.i.id ? ', чужой clash_id' : ''}`).join('\n');
+        // Every unit Clash lists, with the values its list needs (it stops drawing at the first bad one).
+        const units = await OBR.scene.items.getItems(i => i.metadata[CLASH.member] === true);
+        const show = (v: unknown) => v === undefined ? '—' : `${JSON.stringify(v)}`.slice(0, 24);
+        if (units.length) debug += `\n\nВ Clash (${units.length}):\n` + units.map(i => [
+            i.name, i.layer, i.visible ? 'видим' : 'скрыт', `ини ${show(i.metadata[CLASH.initiative])}`,
+            `хп ${show(i.metadata[CLASH.hp])}/${show(i.metadata[CLASH.hpMax])}`, `имя ${show(i.metadata[CLASH.name])}`,
+            i.metadata[CLASH.id] === i.id ? 'id ок' : `id чужой ${show(i.metadata[CLASH.id])}`,
+        ].join(' · ')).join('\n');
     }
     async function loadTokens() {
         await loadDebug().catch(() => {});

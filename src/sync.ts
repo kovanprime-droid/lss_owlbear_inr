@@ -79,7 +79,7 @@ async function syncOnce(live: LiveState, settings: Settings) {
         if (m[CLASH.initiative] == null) fix[CLASH.initiative] = 0;
         if (m[CLASH.hpMax] == null) fix[CLASH.hpMax] = Number.isFinite(Number(m[CLASH.hp])) && m[CLASH.hp] != null ? Number(m[CLASH.hp]) : 4;
         if (m[CLASH.hp] == null) fix[CLASH.hp] = String(Number.isFinite(max) ? max : fix[CLASH.hpMax] ?? 4);
-        if (m[CLASH.name] == null) fix[CLASH.name] = token.name || 'Unit';
+        if (typeof m[CLASH.name] !== 'string') fix[CLASH.name] = m[CLASH.name] == null ? token.name || 'Unit' : String(m[CLASH.name]);
         if (Object.keys(fix).length) patches[token.id] = { ...(patches[token.id] ?? {}), ...fix };
     }
     // A token copied from another map keeps the old token's clash_id, and Clash then lists it
