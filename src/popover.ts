@@ -45,6 +45,8 @@ OBR.onReady(async () => {
         const [item] = ids.length ? await OBR.scene.items.getItems([ids[0]]) : [];
         debug = item ? [`id = ${item.id} (${item.layer}, ${item.type})`, ...Object.entries(item.metadata)
             .map(([k, v]) => `${k.replace('com.battle-system.', '')} = ${JSON.stringify(v).slice(0, 60)}`)].join('\n') : '';
+        const roomBytes = new TextEncoder().encode(JSON.stringify(await OBR.room.getMetadata())).length;
+        debug += `${debug ? '\n\n' : ''}Метаданные комнаты: ${(roomBytes / 1024).toFixed(1)} из 16 КБ`;
         // Every unit Clash lists, with the values its list needs (it stops drawing at the first bad one).
         const units = await OBR.scene.items.getItems(i => i.metadata[CLASH.member] === true);
         const show = (v: unknown) => v === undefined ? '—' : `${JSON.stringify(v)}`.slice(0, 24);

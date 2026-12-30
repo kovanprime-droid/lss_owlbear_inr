@@ -11,9 +11,20 @@ const BEHAVIOR: ('ROTATION' | 'COPY' | 'VISIBLE' | 'SCALE')[] = ['ROTATION', 'CO
 const absScale = (item: Item) => ({ sx: Math.abs(item.scale.x), sy: Math.abs(item.scale.y) });
 const imageUrl = (item: Item) => (item as Item & { image?: { url?: string } }).image?.url;
 
+// Kept in this browser, not in the room: Owlbear gives all extensions of a room only 16 KB of
+// room metadata together, and long picture addresses there can leave Clash without room to save.
+const BINDINGS_STORE = 'lss-obr:bindingsByImage';
 async function readBindings(): Promise<Record<string, string>> {
-    const value = (await OBR.room.getMetadata())[BINDINGS];
-    return value && typeof value === 'object' ? { ...(value as Record<string, string>) } : {};
+    let saved: Record<string, string> = {};
+    try { saved = JSON.parse(localStorage.getItem(BINDINGS_STORE) ?? '{}'); } catch { /* start over */ }
+    // Move what an earlier version put into the room metadata, and free that space.
+    const room = (await OBR.room.getMetadata())[BINDINGS];
+    if (room && typeof room === 'object') {
+        saved = { ...(room as Record<string, string>), ...saved };
+        localStorage.setItem(BINDINGS_STORE, JSON.stringify(saved));
+        await OBR.room.setMetadata({ [BINDINGS]: undefined });
+    }
+    return saved;
 }
 const badgeOf = (item: Item) => item.metadata[META.badge] as Badge | undefined;
 
@@ -228,7 +239,7 @@ export async function setBinding(tokenIds: string[], characterId: string | null)
     for (const url of urls) {
         if (characterId) remembered[url] = characterId; else delete remembered[url];
     }
-    await OBR.room.setMetadata({ [BINDINGS]: remembered });
+    localStorage.setItem(BINDINGS_STORE, JSON.stringify(remembered));
 }
 
 /** An initiative roll from the sheet: put its total into Clash on every token bound to that character. */
