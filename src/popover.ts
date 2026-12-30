@@ -52,7 +52,7 @@ OBR.onReady(async () => {
         const show = (v: unknown) => v === undefined ? '—' : `${JSON.stringify(v)}`.slice(0, 24);
         if (units.length) debug += `\n\nВ Clash (${units.length}):\n` + units.map(i => [
             i.name, i.layer, i.visible ? 'видим' : 'скрыт', `ини ${show(i.metadata[CLASH.initiative])}`,
-            `хп ${show(i.metadata[CLASH.hp])}/${show(i.metadata[CLASH.hpMax])}`, `имя ${show(i.metadata[CLASH.name])}`,
+            `хп ${show(i.metadata[CLASH.hp])}/${show(i.metadata[CLASH.hpMax])}`, `имя ${show(i.metadata[CLASH.name])}`, `шаг ${show(i.metadata['com.battle-system.clash/clash_speedWalk'])}`,
             i.metadata[CLASH.id] === i.id ? 'id ок' : `id чужой ${show(i.metadata[CLASH.id])}`,
         ].join(' · ')).join('\n');
     }

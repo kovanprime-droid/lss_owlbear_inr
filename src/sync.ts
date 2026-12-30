@@ -6,6 +6,35 @@ import { CLASH, META, type LiveState, type Settings } from './shared';
 import { BINDINGS } from './keys';
 
 type Badge = { role: 'att' | 'name'; owner: string; below?: boolean; sx?: number; sy?: number };
+/**
+ * What Clash itself writes for a new unit with no saved card. Clash draws its list row by row and
+ * calls toString() on several of these (speed, HP, initiative): one missing value stops the whole list.
+ */
+const P = 'com.battle-system.clash/clash_';
+const CLASH_DEFAULTS: Record<string, unknown> = {
+    [P + 'initiative']: 0, [P + 'maxHP']: 4, [P + 'currentHP']: 4, [P + 'armorClass']: 10,
+    [P + 'unitType']: 'Humanoid', [P + 'unitSize']: 'Medium', [P + 'unitDesc']: '', [P + 'alignment']: 'True Neutral',
+    [P + 'strScore']: 10, [P + 'dexScore']: 10, [P + 'conScore']: 10, [P + 'intScore']: 10, [P + 'wisScore']: 10, [P + 'chaScore']: 10,
+    [P + 'strSave']: 0, [P + 'dexSave']: 0, [P + 'conSave']: 0, [P + 'intSave']: 0, [P + 'wisSave']: 0, [P + 'chaSave']: 0,
+    [P + 'damageVulnerabilities']: 'None.', [P + 'damageImmunities']: 'None.', [P + 'damageResistances']: 'None.', [P + 'conditionImmunities']: 'None.',
+    [P + 'challengeRating']: '0', [P + 'experiencePoints']: 0,
+    [P + 'standardActions']: [], [P + 'bonusActions']: [], [P + 'reactions']: [], [P + 'legendaryDesc']: '', [P + 'legendaryActions']: [],
+    [P + 'specialAbilities']: [], [P + 'spellActions']: [], [P + 'spellList']: [],
+    [P + 'senses']: 'No unique senses.', [P + 'skills']: 'Unskilled.', [P + 'languages']: 'No known languages.',
+    [P + 'speedWalk']: 30, [P + 'speedFly']: 0, [P + 'speedClimb']: 0, [P + 'speedBurrow']: 0, [P + 'speedSwim']: 0,
+};
+/** Values a listed unit lacks, filled the way Clash would. */
+function missingClashValues(item: Item): Record<string, unknown> {
+    const m = item.metadata;
+    const fix: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(CLASH_DEFAULTS)) if (m[key] == null) fix[key] = value;
+    if (m[CLASH.hpMax] == null && m[CLASH.hp] != null && Number.isFinite(Number(m[CLASH.hp]))) fix[CLASH.hpMax] = Number(m[CLASH.hp]);
+    if (m[CLASH.hp] == null && m[CLASH.hpMax] != null) fix[CLASH.hp] = String(m[CLASH.hpMax]);
+    if (typeof m[CLASH.name] !== 'string') fix[CLASH.name] = m[CLASH.name] == null ? item.name || 'Unit' : String(m[CLASH.name]);
+    if (m[P + 'ownerid'] == null) fix[P + 'ownerid'] = item.createdUserId;
+    return fix;
+}
+
 /** The badge ignores the token's scale (a flipped token would mirror the text), so it is rebuilt when the size changes. */
 const BEHAVIOR: ('ROTATION' | 'COPY' | 'VISIBLE' | 'SCALE')[] = ['ROTATION', 'COPY', 'VISIBLE', 'SCALE'];
 const absScale = (item: Item) => ({ sx: Math.abs(item.scale.x), sy: Math.abs(item.scale.y) });
@@ -83,14 +112,8 @@ async function syncOnce(live: LiveState, settings: Settings) {
     // Clash stops drawing its whole list at the first unit without these values
     // (it calls toString() on them), so fill in whatever is missing.
     for (const token of tokens) {
-        const m = token.metadata;
-        if (m[CLASH.member] !== true) continue;
-        const fix: Record<string, unknown> = {};
-        const max = typeof m[CLASH.hpMax] === 'number' ? m[CLASH.hpMax] as number : Number(m[CLASH.hpMax]);
-        if (m[CLASH.initiative] == null) fix[CLASH.initiative] = 0;
-        if (m[CLASH.hpMax] == null) fix[CLASH.hpMax] = Number.isFinite(Number(m[CLASH.hp])) && m[CLASH.hp] != null ? Number(m[CLASH.hp]) : 4;
-        if (m[CLASH.hp] == null) fix[CLASH.hp] = String(Number.isFinite(max) ? max : fix[CLASH.hpMax] ?? 4);
-        if (typeof m[CLASH.name] !== 'string') fix[CLASH.name] = m[CLASH.name] == null ? token.name || 'Unit' : String(m[CLASH.name]);
+        if (token.metadata[CLASH.member] !== true) continue;
+        const fix = missingClashValues(token);
         if (Object.keys(fix).length) patches[token.id] = { ...(patches[token.id] ?? {}), ...fix };
     }
     // A token copied from another map keeps the old token's clash_id, and Clash then lists it
@@ -270,17 +293,10 @@ export async function addAllToClash() {
         for (const d of drafts) {
             const fresh = !(CLASH.id in d.metadata);
             const creature = fresh ? findCreature(d.name, library) : undefined;
-            if (creature) { Object.assign(d.metadata, creatureMetadata(d, creature)); continue; }
+            if (creature) Object.assign(d.metadata, creatureMetadata(d, creature));
             d.metadata[CLASH.member] = true;
             d.metadata[CLASH.id] = d.id;
-            if (fresh) {
-                // What Clash writes for a token without a saved card (its default unit).
-                d.metadata[CLASH.name] ??= d.name;
-                d.metadata[CLASH.initiative] ??= 0;
-                d.metadata[CLASH.hpMax] ??= 4;
-                d.metadata[CLASH.hp] ??= 4;
-                d.metadata[CLASH.ac] ??= 10;
-            }
+            Object.assign(d.metadata, missingClashValues(d as Item));
         }
     });
     return tokens.length;
