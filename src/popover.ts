@@ -4,7 +4,7 @@ import { addAllToClash } from './sync';
 import { clearCoinLog, pullSheet, setTableName, tableName, formatCoins, queuedCount, readCoinLog, type CoinEntry } from './coins';
 import { parseLibrary, readLibrary, writeLibrary } from './library';
 import {
-    META, channel, onChannel, readLive, readSettings, redirectUri, roomStore, storeKey, writeSettings,
+    CLASH, META, channel, onChannel, readLive, readSettings, redirectUri, roomStore, storeKey, writeSettings,
     type Snapshot,
 } from './shared';
 
@@ -43,8 +43,13 @@ OBR.onReady(async () => {
     async function loadDebug() {
         const ids = (await OBR.player.getSelection()) ?? [];
         const [item] = ids.length ? await OBR.scene.items.getItems([ids[0]]) : [];
-        debug = item ? Object.entries(item.metadata)
-            .map(([k, v]) => `${k.replace('com.battle-system.', '')} = ${JSON.stringify(v).slice(0, 60)}`).join('\n') : '';
+        debug = item ? [`id = ${item.id} (${item.layer}, ${item.type})`, ...Object.entries(item.metadata)
+            .map(([k, v]) => `${k.replace('com.battle-system.', '')} = ${JSON.stringify(v).slice(0, 60)}`)].join('\n') : '';
+        // Clash stops drawing its list at the first unit that lacks one of these values.
+        const broken = (await OBR.scene.items.getItems(i => i.metadata[CLASH.member] === true))
+            .map(i => ({ i, miss: [CLASH.initiative, CLASH.hp, CLASH.hpMax, CLASH.name].filter(k => i.metadata[k] === undefined || i.metadata[k] === null).map(k => k.split('clash_')[1]) }))
+            .filter(x => x.miss.length || x.i.metadata[CLASH.id] !== x.i.id);
+        if (broken.length) debug += `\n\nClash, проблемные жетоны (${broken.length}):\n` + broken.map(x => `${x.i.name} [${x.i.layer}]: нет ${x.miss.join(', ') || '-'}${x.i.metadata[CLASH.id] !== x.i.id ? ', чужой clash_id' : ''}`).join('\n');
     }
     async function loadTokens() {
         await loadDebug().catch(() => {});

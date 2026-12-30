@@ -69,6 +69,19 @@ async function syncOnce(live: LiveState, settings: Settings) {
         const patch = clashPatch(token, snapshot);
         if (Object.keys(patch).length) patches[token.id] = patch;
     }
+    // Clash stops drawing its whole list at the first unit without these values
+    // (it calls toString() on them), so fill in whatever is missing.
+    for (const token of tokens) {
+        const m = token.metadata;
+        if (m[CLASH.member] !== true) continue;
+        const fix: Record<string, unknown> = {};
+        const max = typeof m[CLASH.hpMax] === 'number' ? m[CLASH.hpMax] as number : Number(m[CLASH.hpMax]);
+        if (m[CLASH.initiative] == null) fix[CLASH.initiative] = 0;
+        if (m[CLASH.hpMax] == null) fix[CLASH.hpMax] = Number.isFinite(Number(m[CLASH.hp])) && m[CLASH.hp] != null ? Number(m[CLASH.hp]) : 4;
+        if (m[CLASH.hp] == null) fix[CLASH.hp] = String(Number.isFinite(max) ? max : fix[CLASH.hpMax] ?? 4);
+        if (m[CLASH.name] == null) fix[CLASH.name] = token.name || 'Unit';
+        if (Object.keys(fix).length) patches[token.id] = { ...(patches[token.id] ?? {}), ...fix };
+    }
     // A token copied from another map keeps the old token's clash_id, and Clash then lists it
     // but doesn't draw it. Point the id back at the token itself.
     for (const token of tokens) {
